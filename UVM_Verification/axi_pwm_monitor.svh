@@ -99,7 +99,7 @@ class axi_pwm_monitor extends uvm_monitor;
             tr.data = wdata;
             tr.strb = wstrb;
             tr.resp = 2'b00;
-            tr.aw_before_w = (aw_cycle <= w_cycle);
+            tr.aw_before_w = (aw_cycle < w_cycle);
             tr.aw_w_same_cycle = (aw_cycle == w_cycle);
             tr.aw_w_skew = (aw_cycle >= w_cycle) ?
                            (aw_cycle - w_cycle) : (w_cycle - aw_cycle);
