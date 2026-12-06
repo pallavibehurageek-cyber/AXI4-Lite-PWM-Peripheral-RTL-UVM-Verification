@@ -26,7 +26,7 @@ The current RTL returns OKAY for all responses. Unmapped reads return zero. The 
 - Exercise simultaneous read and write activity, with at most one active request per direction.
 - Exercise each mapped register and relevant byte-strobe masks, including ignored lanes.
 - Verify unmapped reads return zero and unmapped writes leave mapped state unchanged.
-- Interrupt a write while its B response is pending by asserting reset.
+- Interrupt a write while its B response is pending and a read while its R response is pending by asserting reset.
 - Check response code stability and OKAY response encoding.
 
 The driver has independent read and write workers. It can keep a read and a write active concurrently, while serializing transactions within each direction. The DUT itself has independent read and write FSMs; multiple outstanding requests in a single direction are not claimed.
