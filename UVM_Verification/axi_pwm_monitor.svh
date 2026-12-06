@@ -8,7 +8,7 @@ class axi_pwm_monitor extends uvm_monitor;
   bit [31:0] wdata_q[$];
   bit [3:0] wstrb_q[$];
   bit [3:0] araddr_q[$];
-  int unsigned aw_cycle_q[$], w_cycle_q[$], ar_cycle_q[$];
+  int unsigned aw_cycle_q[$], w_cycle_q[$];
   int unsigned cycle_count, b_stall_count, r_stall_count;
   bit aw_offer_seen, w_offer_seen;
 
@@ -27,7 +27,7 @@ class axi_pwm_monitor extends uvm_monitor;
     axi_pwm_item tr;
     bit [3:0] awaddr, wstrb;
     bit [31:0] wdata;
-    int unsigned aw_cycle, w_cycle, ar_cycle;
+    int unsigned aw_cycle, w_cycle;
 
     cycle_count = 0;
     b_stall_count = 0;
@@ -44,7 +44,6 @@ class axi_pwm_monitor extends uvm_monitor;
         araddr_q.delete();
         aw_cycle_q.delete();
         w_cycle_q.delete();
-        ar_cycle_q.delete();
         b_stall_count = 0;
         r_stall_count = 0;
         aw_offer_seen = 1'b0;
@@ -110,7 +109,6 @@ class axi_pwm_monitor extends uvm_monitor;
 
         if (vif.ARVALID === 1'b1 && vif.ARREADY === 1'b1) begin
           araddr_q.push_back(vif.ARADDR);
-          ar_cycle_q.push_back(cycle_count);
         end
         if (vif.RVALID === 1'b1 && vif.RREADY === 1'b0)
           r_stall_count++;
@@ -123,7 +121,6 @@ class axi_pwm_monitor extends uvm_monitor;
             tr = axi_pwm_item::type_id::create("monitored_read");
             tr.is_write = 1'b0;
             tr.addr = araddr_q.pop_front();
-            ar_cycle = ar_cycle_q.pop_front();
             tr.read_data = vif.RDATA;
             tr.resp = vif.RRESP;
             tr.r_stall_cycles = r_stall_count;
