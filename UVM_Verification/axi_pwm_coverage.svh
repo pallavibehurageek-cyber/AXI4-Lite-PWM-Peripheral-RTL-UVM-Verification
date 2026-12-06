@@ -146,7 +146,8 @@ class axi_pwm_coverage extends uvm_subscriber #(axi_pwm_item);
       cov_duty_value = tr.data[7:0];
       duty_cg.sample();
     end
-    if (tr.is_write && tr.addr == 4'hC && (tr.strb[0] || tr.strb[1])) begin
+    // Sample raw PERIOD data only when both implemented bytes are written.
+    if (tr.is_write && tr.addr == 4'hC && tr.strb[1:0] == 2'b11) begin
       cov_period_value = tr.data[15:0];
       period_cg.sample();
     end
