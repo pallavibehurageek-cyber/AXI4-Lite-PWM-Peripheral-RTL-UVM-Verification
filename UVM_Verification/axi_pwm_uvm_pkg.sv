@@ -7,6 +7,8 @@ package axi_pwm_uvm_pkg;
   `include "axi_pwm_driver.svh"
   `include "axi_pwm_monitor.svh"
   `include "axi_pwm_agent.svh"
+  `include "ral/axi_pwm_reg_model.svh"
+  `include "ral/axi_pwm_reg_adapter.svh"
   `include "axi_pwm_scoreboard.svh"
   `include "axi_pwm_coverage.svh"
   `include "axi_pwm_env.svh"
