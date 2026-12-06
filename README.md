@@ -233,7 +233,7 @@ Simulation Flow
 
 Simulation Waveforms
 
-A class-based UVM environment is available in [UVM_Verification](UVM_Verification/README.md). It includes an active AXI4-Lite agent, independent AW/W channel driving, response backpressure, a register reference model, UVM RAL adapter/predictor, directed and constrained-random tests, functional coverage, and a standalone SVA checker. It requires an SVA- and UVM-capable simulator and has not yet been simulator-validated.
+A class-based UVM environment is available in [UVM_Verification](UVM_Verification/README.md). It includes independent AW/W channel driving, concurrent read/write workers, response backpressure, reset-interruption testing, a cycle-based register/PWM reference model, a UVM RAL adapter/predictor, directed and constrained-random sequences, functional coverage, and a standalone SVA checker. It requires an SVA- and UVM-capable simulator and has not yet been simulator-validated.
 
 The repository contains waveform captures from RTL simulation.
 
