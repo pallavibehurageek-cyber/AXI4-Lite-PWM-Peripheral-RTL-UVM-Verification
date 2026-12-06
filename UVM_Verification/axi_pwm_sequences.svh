@@ -173,6 +173,8 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
     pwm_high_count = 0;
     repeat (32) begin
       @(posedge p_sequencer.vif.ACLK);
+      if (p_sequencer.vif.PWM_OUT !== 1'b0)
+        `uvm_error("PWM_DUTY_ZERO_SAMPLE", "PWM_OUT was not known-low at duty=0")
       if (p_sequencer.vif.PWM_OUT === 1'b1)
         pwm_high_count++;
     end
@@ -195,8 +197,12 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
                   pwm_high_count))
 
     write_reg(4'h0, 32'd0, 4'b0001);
+    if (p_sequencer.vif.PWM_IRQ !== 1'b1)
+      `uvm_error("PWM_IRQ_ASSERT", "PWM_IRQ did not assert after overflow")
     read_reg(4'h8);
     write_reg(4'h8, 32'd2, 4'b0001);
+    if (p_sequencer.vif.PWM_IRQ !== 1'b0)
+      `uvm_error("PWM_IRQ_CLEAR", "PWM_IRQ did not clear after STATUS W1C")
     read_reg(4'h8);
   endtask
 endclass
