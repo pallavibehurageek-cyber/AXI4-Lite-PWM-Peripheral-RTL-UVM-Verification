@@ -1,332 +1,191 @@
-AXI4-Lite Programmable PWM Peripheral IP Core
+# AXI4-Lite Programmable PWM Peripheral IP Core
 
-A synthesizable Verilog RTL implementation of a programmable PWM peripheral controlled through an AXI4-Lite memory-mapped interface.
+A Verilog RTL implementation of a memory-mapped, programmable PWM peripheral with an AXI4-Lite slave interface. The design supports fixed-duty and automatic breathing modes, configurable period and duty registers, sticky overflow status, and an interrupt output.
 
-The design integrates an AXI4-Lite slave interface with a configurable PWM engine, automatic breathing mode, status monitoring, and interrupt generation. The project demonstrates the implementation and verification of a custom memory-mapped hardware IP block at RTL level.
+The repository contains the RTL design, an RTL-level testbench and waveform captures, plus a separate UVM-based verification environment.
 
-Overview
+## Features
 
-The AXI4-Lite Programmable PWM Peripheral IP Core is designed as a reusable hardware peripheral that can be controlled by an AXI4-Lite master.
-
-Configuration values are written to memory-mapped registers through AXI4-Lite transactions. The PWM datapath then generates the corresponding output waveform.
-
-The design demonstrates the complete path from:
-
-AXI4-Lite Transaction
-        ↓
-Register Interface
-        ↓
-Control / Configuration
-        ↓
-PWM Processing Engine
-        ↓
-Programmable PWM Output
-        ↓
-Status / Interrupt
-
-Key Features
-
-- Synthesizable Verilog RTL
-- AXI4-Lite slave interface
-- AW, W, B, AR and R channel support
-- Explicit FSM-based read and write transaction handling
-- Memory-mapped register architecture
-- Byte-strobe ("WSTRB") aware register writes
-- Programmable PWM duty cycle
-- Configurable PWM period
-- Fixed-duty-cycle operating mode
-- Automatic breathing-mode operation
-- Automatic duty-cycle ramping
-- Sticky overflow status flag
-- Write-1-to-clear status mechanism
-- Level-triggered "PWM_IRQ" output
+### RTL design
+- AXI4-Lite write-address, write-data, write-response, read-address and read-data channels
+- Separate read and write finite-state machines
+- Memory-mapped control, duty, status and period registers
+- Byte-lane updates through `WSTRB`
+- Fixed-duty PWM mode
+- Automatic breathing mode with duty ramping
+- Sticky overflow status with write-one-to-clear behavior
+- `PWM_IRQ` output driven by the overflow status
 - Self-checking RTL testbench
-- Simulation waveform analysis
 
-Architecture
+### Verification
+- Existing RTL testbench for basic peripheral operation
+- Separate UVM environment under [`UVM_Verification/`](UVM_Verification/README.md)
+- UVM driver, monitor, sequencer, scoreboard and functional coverage
+- Directed, constrained-random, concurrent read/write and RAL sequences
+- SystemVerilog Assertions (SVA) checker
 
-                     AXI4-Lite Master
-                            │
-             ┌──────────────▼──────────────┐
-             │      AXI4-Lite Slave        │
-             │                              │
-             │  Write FSM   │   Read FSM   │
-             │              │               │
-             └──────────────┬──────────────┘
-                            │
-                            ▼
-                  ┌───────────────────┐
-                  │ Control / Status  │
-                  │    Registers      │
-                  └─────────┬─────────┘
-                            │
-                            ▼
-                  ┌───────────────────┐
-                  │    PWM Engine     │
-                  │                   │
-                  │  Fixed Mode       │
-                  │  Breathing Mode   │
-                  └─────────┬─────────┘
-                            │
-                            ▼
-                       PWM Output
-                            │
-                            └──────► PWM_IRQ
+> **Verification status:** The UVM source environment has been added, but it has not yet been compiled or run in a UVM/SVA-capable simulator. Do not interpret the presence of the testbench, assertions or coverage model as a passing regression. See the [UVM verification README](UVM_Verification/README.md) for run instructions and outstanding validation.
 
-AXI4-Lite Interface
+## Design overview
 
-The peripheral implements the five fundamental AXI4-Lite channels:
+The peripheral accepts register accesses from an AXI4-Lite master. The register interface configures the PWM engine, which generates the output waveform and reports overflow through the status register and `PWM_IRQ`.
 
-Channel| Function
-"AW"| Write address
-"W"| Write data
-"B"| Write response
-"AR"| Read address
-"R"| Read data
+```text
+AXI4-Lite Master
+       |
+       v
+AXI4-Lite Slave Interface
+       |
+       +-------- Read FSM
+       |
+       +-------- Write FSM
+       |
+       v
+Control / Duty / Period / Status Registers
+       |
+       v
+PWM Engine
+  +----+----+
+  |         |
+Fixed     Breathing
+Mode        Mode
+  |         |
+  +----+----+
+       |
+       v
+   PWM_OUT
 
-The write and read paths use explicit finite-state-machine control to manage the corresponding AXI4-Lite transactions.
+Overflow Status ----> PWM_IRQ
+```
 
-Byte-enable information is handled through "WSTRB", allowing individual bytes of a register to be selectively written.
+## AXI4-Lite interface
 
-Register Map
+| Channel | Purpose |
+|---|---|
+| AW | Write address |
+| W | Write data and byte strobes |
+| B | Write response |
+| AR | Read address |
+| R | Read data and read response |
 
-Address| Register| Bits| Description
-"0x0"| "CONTROL"| "[0]"| PWM enable
-"0x0"| "CONTROL"| "[1]"| Operating mode
-"0x4"| "DUTY"| "[7:0]"| PWM duty-cycle value
-"0x8"| "STATUS"| "[0]"| Busy/status indication
-"0x8"| "STATUS"| "[1]"| Overflow flag
-"0xC"| "PERIOD"| "[15:0]"| PWM period in clock cycles
+The RTL contains separate read and write control paths. The UVM environment tests independent AW/W presentation timing and allows one read and one write transaction to be active concurrently. It does not claim support for multiple outstanding reads or multiple outstanding writes.
 
-CONTROL — "0x0"
+## Register map
 
-Bit 0 → PWM Enable
-Bit 1 → Mode Select
+| Address | Register | Fields | Description |
+|---|---|---|---|
+| `0x0` | CONTROL | bit 0: enable; bit 1: mode | Enables PWM and selects fixed or breathing mode |
+| `0x4` | DUTY | bits [7:0] | Fixed-mode duty setting |
+| `0x8` | STATUS | bit 0: enable state; bit 1: overflow | Status and sticky overflow indication |
+| `0xC` | PERIOD | bits [15:0] | PWM period in clock cycles |
 
-Mode selection:
+### Reset values
 
-0 → Fixed PWM
-1 → Breathing PWM
+| Register | Reset value |
+|---|---:|
+| CONTROL | `0x00000000` |
+| DUTY | `0x00000080` (128) |
+| STATUS | `0x00000000` |
+| PERIOD | `0x00000064` (100) |
 
-DUTY — "0x4"
+### Register behavior
 
-The 8-bit duty-cycle register controls the PWM output level.
+- **CONTROL (`0x0`):** bit 0 enables the PWM output. Bit 1 selects the operating mode: `0` for fixed duty and `1` for breathing mode. The implemented control fields are updated through byte lane 0.
+- **DUTY (`0x4`):** bits [7:0] hold the fixed-mode duty setting. The implemented field is updated through byte lane 0.
+- **STATUS (`0x8`):** bit 0 reflects the enable state; bit 1 is a sticky overflow flag. Writing a 1 to bit 1 through byte lane 0 clears the flag.
+- **PERIOD (`0xC`):** bits [15:0] set the PWM period. Byte lanes 0 and 1 update the low and high bytes independently.
 
-0   → Minimum duty
-255 → Maximum duty
+The RTL acknowledges unmapped accesses; unmapped reads return zero and unmapped writes do not update the defined registers.
 
-STATUS — "0x8"
+## PWM operation
 
-Bit 0 → Busy / status indication
-Bit 1 → Overflow flag
+The PWM counter advances while the peripheral is enabled and wraps at the programmed period. In fixed mode, the programmed DUTY value determines the output threshold. In breathing mode, the duty value is automatically ramped to create a fade-in/fade-out effect.
 
-The overflow indication is implemented as a sticky status condition and supports write-1-to-clear behavior.
+The implemented output comparison uses the period and 8-bit duty value to calculate the active threshold. A DUTY value of zero produces no active interval; 255 is near full scale.
 
-PERIOD — "0xC"
+## Repository layout
 
-The 16-bit period register determines the PWM period in clock cycles.
-
-Changing the period modifies the PWM timing, while the duty-cycle register controls the proportion of the period during which the output remains active.
-
-PWM Operation
-
-PWM generates a periodic digital waveform by comparing a counter against the programmed duty-cycle value.
-
-        One PWM Period
-<────────────────────────>
-
-HIGH    ┌──────────┐
-        │          │
-────────┘          └────────────
-
-        ← Duty →
-
-The duty cycle determines the average ON time of the output.
-
-Fixed Mode
-
-In fixed mode, the programmed duty-cycle value remains constant.
-
-    ┌───────┐       ┌───────┐
-    │       │       │       │
-────┘       └───────┘       └────
-
-Breathing Mode
-
-In breathing mode, the duty cycle automatically changes over time.
-
-Duty
-100%                 /\
-                    /  \
-                   /    \
-                  /      \
-                 /        \
-0%  ____________/          \________
-                         Time
-
-This produces a gradual fade-in/fade-out effect without requiring continuous software updates.
-
-Interrupt Generation
-
-The peripheral provides a "PWM_IRQ" output associated with the controller's status condition.
-
-The status register allows the controlling system to observe the corresponding condition.
-
-PWM Event
-    │
-    ▼
-Status Flag
-    │
-    ▼
- PWM_IRQ
-
-Verification
-
-A dedicated self-checking testbench is included to verify the RTL implementation.
-
-The verification environment exercises the peripheral through AXI4-Lite transactions and observes the resulting register and PWM behavior.
-
-The testbench covers:
-
-- Reset operation
-- AXI4-Lite write transactions
-- AXI4-Lite read transactions
-- Register programming
-- PWM enable/disable
-- Duty-cycle configuration
-- PWM period configuration
-- Fixed PWM operation
-- Breathing-mode operation
-- Status behavior
-- Interrupt behavior
-- PWM waveform generation
-
-Simulation Flow
-
-                 Reset
-                   │
-                   ▼
-          Configure CONTROL
-                   │
-                   ▼
-           Configure PERIOD
-                   │
-                   ▼
-             Configure DUTY
-                   │
-                   ▼
-              Enable PWM
-                   │
-          ┌────────┴────────┐
-          ▼                 ▼
-      Fixed Mode       Breathing Mode
-          │                 │
-          ▼                 ▼
-   Constant Duty      Duty Ramping
-          │                 │
-          └────────┬────────┘
-                   ▼
-             Status Logic
-                   │
-                   ▼
-                PWM_IRQ
-
-Simulation Waveforms
-
-The repository contains waveform captures from RTL simulation.
-
-AXI4-Lite PWM Transactions
-
-"AXI4-Lite PWM Transactions" (pwm_transaction_waveforms.png)
-
-Complete PWM Peripheral Simulation
-
-"Complete PWM Peripheral Simulation" (pwm_peripheral_simulation.png)
-
-The waveforms provide visual evidence of the AXI4-Lite transactions, register activity, and generated PWM behavior.
-
-Project Structure
-
-AXI4-Lite-Programmable-PWM-Peripheral-IP/
-│
+```text
+.
 ├── axi_pwm_peripheral.v
 ├── tb_axi_pwm_peripheral.v
 ├── pwm_transaction_waveforms.png
 ├── pwm_peripheral_simulation.png
+├── UVM_Verification/
+│   ├── axi_pwm_if.sv
+│   ├── axi_pwm_uvm_pkg.sv
+│   ├── axi_pwm_driver.svh
+│   ├── axi_pwm_monitor.svh
+│   ├── axi_pwm_scoreboard.svh
+│   ├── axi_pwm_coverage.svh
+│   ├── axi_pwm_sva_checker.sv
+│   ├── ral/
+│   ├── tests/
+│   ├── docs/
+│   ├── scripts/
+│   ├── filelist.f
+│   ├── Makefile
+│   └── README.md
 └── README.md
+```
 
-RTL Design
+## Running the RTL testbench
 
-"axi_pwm_peripheral.v"
+The RTL-level testbench is `tb_axi_pwm_peripheral.v`. The waveform captures in the repository document example RTL simulation activity.
 
-Main synthesizable RTL module containing:
-
-- AXI4-Lite slave interface
-- Read/write FSMs
-- Memory-mapped registers
-- PWM generation
-- Breathing-mode control
-- Status logic
-- Interrupt generation
-
-"tb_axi_pwm_peripheral.v"
-
-Self-checking simulation testbench responsible for:
-
-- Generating clock and reset
-- Driving AXI4-Lite transactions
-- Programming peripheral registers
-- Checking peripheral behavior
-- Capturing simulation waveforms
-
-"pwm_transaction_waveforms.png"
-
-Waveform capture demonstrating AXI4-Lite transactions and associated PWM activity.
-
-"pwm_peripheral_simulation.png"
-
-Extended waveform capture showing the overall simulated peripheral behavior.
-
-Tools Used
-
-- Verilog HDL
+Tools previously used for the RTL simulation flow include:
 - Icarus Verilog
 - GTKWave
 
-Design Concepts Demonstrated
+The UVM environment uses a separate Questa/ModelSim flow and is documented independently. The RTL-only simulator flow should not be confused with UVM/SVA validation.
 
-This project demonstrates practical experience with:
+## UVM verification environment
 
-- AXI4-Lite protocol
-- RTL finite-state-machine design
-- Memory-mapped hardware peripherals
-- Register-transfer-level design
-- PWM generation
-- Configurable digital hardware
+The [UVM verification README](UVM_Verification/README.md) documents:
+- Environment architecture and components
+- Register model and bus adapter
+- Directed and constrained-random sequences
+- Read/write overlap and channel-skew scenarios
+- Reset interruption tests
+- Functional coverage model and SVA checks
+- Questa/ModelSim compile and run commands
+- Known RTL timing observations requiring review
+
+## Waveform captures
+
+### AXI4-Lite transactions
+
+![AXI4-Lite transaction waveforms](pwm_transaction_waveforms.png)
+
+### PWM peripheral simulation
+
+![PWM peripheral simulation waveforms](pwm_peripheral_simulation.png)
+
+## Known RTL timing observations
+
+Source review of the current RTL identified two behaviors that should be reviewed before claiming strict AXI4-Lite protocol compliance:
+
+1. The write FSM captures write data and updates the target register in the same sequential state in which it raises `WREADY`. This means the internal update can occur before the externally visible `WVALID && WREADY` handshake is sampled.
+2. The read FSM refreshes `RDATA` while in its response state, including when `RVALID` is asserted and `RREADY` is low. A concurrent register update may therefore change the response payload while it is stalled.
+
+These are source-level observations, not simulator-validated failure reports. The UVM scoreboard and SVA checker are intended to help investigate the behavior; simulator execution and any required RTL fixes are still outstanding.
+
+## Concepts demonstrated
+
+- AXI4-Lite slave interface design
+- RTL finite-state machines
+- Memory-mapped register design
 - Byte-strobe handling
-- Status-register design
-- Interrupt generation
-- Self-checking verification
-- RTL simulation
-- Waveform debugging
+- PWM generation and duty-cycle control
+- Status flags and interrupt signaling
+- SystemVerilog/UVM verification architecture
+- Scoreboarding, register abstraction and functional coverage
+- Assertions and waveform-based debugging
 
-Potential Extensions
+## Author
 
-The IP can be extended with:
+**Pallavi Behura**
 
-- Multiple independent PWM channels
-- Configurable PWM prescaler
-- Programmable breathing rate
-- Additional status registers
-- Multiple interrupt sources
-- Software-controlled fade profiles
-- FPGA hardware validation
-- Integration with a RISC-V or ARM-based SoC
+Electronics and Communication Engineering
 
-Author
-
-Pallavi Behura
-
-Electronics & Communication Engineering
-
-Focus Areas: RTL Design | Digital Hardware | Embedded Systems | RF & Antenna Engineering
+Focus: RTL Design | Digital Hardware | Verification | AI/ML Hardware
