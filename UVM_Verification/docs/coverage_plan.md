@@ -12,6 +12,7 @@
 | AW/W timing | same presentation cycle, different cycles, short skew, longer skew |
 | B response stall | no stall, short stall, longer stall |
 | R response stall | no stall, short stall, longer stall |
+| Read/write overlap | serialized traffic, simultaneous read and write active |
 | Cross coverage | direction x address; address x WSTRB |
 
 ## Peripheral coverage
