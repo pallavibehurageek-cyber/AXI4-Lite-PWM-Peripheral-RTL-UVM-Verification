@@ -150,6 +150,57 @@ class axi_pwm_random_reg_seq extends axi_pwm_base_seq;
   endtask
 endclass
 
+class axi_pwm_boundary_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_boundary_seq)
+
+  function new(string name = "axi_pwm_boundary_seq");
+    super.new(name);
+  endfunction
+
+  task body();
+    int unsigned pwm_high_count;
+
+    // Check maximum period readback while the counter is disabled.
+    write_reg(4'h0, 32'd0, 4'b0001);
+    write_reg(4'hC, 32'h0000_FFFF, 4'b0011);
+    read_reg(4'hC);
+
+    // Use a short nonzero period for deterministic PWM boundary checks.
+    write_reg(4'hC, 32'd32, 4'b0011);
+    write_reg(4'h4, 32'd0, 4'b0001);
+    write_reg(4'h0, 32'd1, 4'b0001);
+
+    pwm_high_count = 0;
+    repeat (32) begin
+      @(posedge p_sequencer.vif.ACLK);
+      if (p_sequencer.vif.PWM_OUT === 1'b1)
+        pwm_high_count++;
+    end
+    if (pwm_high_count != 0)
+      `uvm_error("PWM_DUTY_ZERO",
+        $sformatf("Expected PWM_OUT low for duty=0, observed %0d high samples",
+                  pwm_high_count))
+
+    // With period=32 and duty=255, this RTL produces 31 high counts per period.
+    write_reg(4'h4, 32'd255, 4'b0001);
+    pwm_high_count = 0;
+    repeat (32) begin
+      @(posedge p_sequencer.vif.ACLK);
+      if (p_sequencer.vif.PWM_OUT === 1'b1)
+        pwm_high_count++;
+    end
+    if (pwm_high_count < 28)
+      `uvm_error("PWM_DUTY_MAX",
+        $sformatf("Expected near-full-scale PWM for duty=255, observed %0d high samples",
+                  pwm_high_count))
+
+    write_reg(4'h0, 32'd0, 4'b0001);
+    read_reg(4'h8);
+    write_reg(4'h8, 32'd2, 4'b0001);
+    read_reg(4'h8);
+  endtask
+endclass
+
 class axi_pwm_ral_seq extends uvm_sequence;
   `uvm_object_utils(axi_pwm_ral_seq)
   axi_pwm_reg_block reg_model;
