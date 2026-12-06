@@ -16,6 +16,7 @@ class axi_pwm_uvm_test extends uvm_test;
     axi_pwm_channel_skew_seq channel_seq;
     axi_pwm_strobe_seq strobe_seq;
     axi_pwm_backpressure_seq backpressure_seq;
+    axi_pwm_boundary_seq boundary_seq;
     axi_pwm_random_reg_seq random_seq;
     axi_pwm_ral_seq ral_seq;
 
@@ -35,6 +36,9 @@ class axi_pwm_uvm_test extends uvm_test;
     backpressure_seq =
       axi_pwm_backpressure_seq::type_id::create("backpressure_seq");
     backpressure_seq.start(env.agent.sequencer);
+
+    boundary_seq = axi_pwm_boundary_seq::type_id::create("boundary_seq");
+    boundary_seq.start(env.agent.sequencer);
 
     random_seq = axi_pwm_random_reg_seq::type_id::create("random_seq");
     random_seq.start(env.agent.sequencer);
