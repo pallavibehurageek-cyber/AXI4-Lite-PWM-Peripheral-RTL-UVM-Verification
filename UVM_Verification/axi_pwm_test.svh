@@ -18,6 +18,7 @@ class axi_pwm_uvm_test extends uvm_test;
     axi_pwm_backpressure_seq backpressure_seq;
     axi_pwm_boundary_seq boundary_seq;
     axi_pwm_random_reg_seq random_seq;
+    axi_pwm_concurrent_rw_seq concurrent_seq;
     axi_pwm_ral_seq ral_seq;
 
     phase.raise_objection(this);
@@ -42,6 +43,10 @@ class axi_pwm_uvm_test extends uvm_test;
 
     random_seq = axi_pwm_random_reg_seq::type_id::create("random_seq");
     random_seq.start(env.agent.sequencer);
+
+    concurrent_seq =
+      axi_pwm_concurrent_rw_seq::type_id::create("concurrent_seq");
+    concurrent_seq.start(env.agent.sequencer);
 
     ral_seq = axi_pwm_ral_seq::type_id::create("ral_seq");
     ral_seq.reg_model = env.reg_model;
