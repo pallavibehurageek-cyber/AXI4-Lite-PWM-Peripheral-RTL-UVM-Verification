@@ -23,6 +23,7 @@ class axi_pwm_coverage extends uvm_subscriber #(axi_pwm_item);
       bins duty = {4'h4};
       bins status = {4'h8};
       bins period = {4'hC};
+      bins unmapped = default;
     }
     cp_strobe: coverpoint cov_strb {
       bins no_bytes = {4'b0000};
