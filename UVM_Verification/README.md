@@ -1,10 +1,43 @@
-# AXI4-Lite PWM — UVM Verification
+# AXI4-Lite PWM UVM Verification
 
-This directory adds a class-based UVM testbench, functional coverage, and a standalone SystemVerilog assertion checker for the existing axi4_lite_pwm RTL. The original RTL and legacy Verilog testbench remain unchanged.
+A UVM-based verification environment for the repository's `axi4_lite_pwm` peripheral. The testbench targets the actual RTL register map and protocol behavior.
 
-## Environment architecture
+## Directory layout
 
-~~~text
+```text
+UVM_Verification/
+├── axi_pwm_if.sv
+├── axi_pwm_uvm_pkg.sv
+├── axi_pwm_item.svh
+├── axi_pwm_sequencer.svh
+├── axi_pwm_driver.svh
+├── axi_pwm_monitor.svh
+├── axi_pwm_agent.svh
+├── axi_pwm_scoreboard.svh
+├── axi_pwm_coverage.svh
+├── axi_pwm_env.svh
+├── axi_pwm_sequences.svh
+├── axi_pwm_test.svh
+├── axi_pwm_sva_checker.sv
+├── tb_axi_pwm_uvm.sv
+├── ral/
+│   ├── axi_pwm_reg_model.svh
+│   └── axi_pwm_reg_adapter.svh
+├── docs/
+│   ├── verification_plan.md
+│   ├── coverage_plan.md
+│   └── ral_model.md
+├── scripts/
+│   ├── run_questa.sh
+│   └── clean.sh
+├── filelist.f
+├── Makefile
+└── .gitignore
+```
+
+## Verification architecture
+
+```text
 axi_pwm_uvm_test
   └── axi_pwm_env
        ├── axi_pwm_agent
@@ -12,64 +45,55 @@ axi_pwm_uvm_test
        │    ├── axi_pwm_driver
        │    └── axi_pwm_monitor
        ├── axi_pwm_scoreboard
-       └── axi_pwm_coverage
+       ├── axi_pwm_coverage
+       ├── axi_pwm_reg_block
+       ├── axi_pwm_reg_adapter
+       └── uvm_reg_predictor
 
-axi_pwm_sva_checker  (instantiated beside the DUT in tb_axi_pwm_uvm.sv)
-~~~
+axi_pwm_sva_checker
+  └── instantiated alongside the DUT in tb_axi_pwm_uvm.sv
+```
 
-The monitor reconstructs completed AXI4-Lite write and read transactions from the channel handshakes. The scoreboard maintains a reference model for CONTROL, DUTY, and PERIOD and checks register readback and OKAY responses. STATUS readback checks the live interrupt/overflow indication. The coverage subscriber samples transaction direction, register address, byte strobes, response codes, control mode/enable, duty and period ranges, PWM output level, and interrupt level.
+## Included verification capabilities
 
-## Verification scenarios
+- Independent AW and W launch timing, including AW-first, W-first and simultaneous presentation.
+- B-channel and R-channel backpressure with bounded driver timeouts.
+- VALID/payload stability assertions and response stability assertions.
+- Handshake-based transaction reconstruction in the protocol monitor.
+- Reference-model checking for CONTROL, DUTY, STATUS and PERIOD.
+- Sticky overflow reference modeling and STATUS write-one-to-clear checking.
+- UVM RAL register block, AXI4-Lite bus adapter and monitor-driven predictor.
+- Directed, constrained-random and RAL frontdoor sequences.
+- Functional coverage for transaction direction, address, WSTRB, AW/W skew, response stalls, register value ranges, PWM output, IRQ and reset.
+- Questa compile/run and clean scripts, file list and Makefile.
 
-- Reset-value readback for CONTROL, DUTY, and PERIOD
-- AXI4-Lite register reads and writes
-- CONTROL enable and fixed-duty operation, including byte-strobe mask coverage
-- PWM output activity and overflow/interrupt observation
-- STATUS write-one-to-clear access
-- Breathing-mode enable and sustained operation
-- Low-byte, high-byte, and combined byte-strobe updates to PERIOD
-- DUTY write/readback
-- Constrained-random legal register accesses
-- Scoreboard checks for register readback and OKAY responses
-- SVA checks for VALID/payload stability until handshake and stable response payloads under backpressure
-- SVA checks for OKAY response encoding and cover properties for channel transfers and PWM/IRQ activity
+## Register model
 
-## Files
+| Address | Register | Implemented behavior |
+|---|---|---|
+| `0x0` | CONTROL | bit 0 enable; bit 1 fixed/breathing mode |
+| `0x4` | DUTY | bits [7:0] fixed-mode duty |
+| `0x8` | STATUS | bit 0 enable state; bit 1 sticky overflow, write-one-to-clear |
+| `0xC` | PERIOD | bits [15:0] period; byte lanes 0 and 1 update independently |
 
-| File | Purpose |
-|---|---|
-| axi_pwm_if.sv | Virtual-interface bundle for AXI4-Lite and PWM signals |
-| axi_pwm_uvm_pkg.sv | UVM package and class includes |
-| axi_pwm_item.svh | Sequence item |
-| axi_pwm_sequencer.svh | Typed UVM sequencer |
-| axi_pwm_driver.svh | AXI4-Lite write/read driver with bounded handshake waits |
-| axi_pwm_monitor.svh | Channel handshake monitor and transaction reconstruction |
-| axi_pwm_agent.svh | Active UVM agent |
-| axi_pwm_scoreboard.svh | Register reference model and readback checks |
-| axi_pwm_coverage.svh | Transaction, control, datapath-range, and output functional coverage |
-| axi_pwm_sequences.svh | Directed and constrained-random sequences |
-| axi_pwm_env.svh | Environment connectivity |
-| axi_pwm_test.svh | Top-level UVM test |
-| axi_pwm_sva_checker.sv | Protocol assertions and cover properties |
-| tb_axi_pwm_uvm.sv | Simulation top, DUT, checker, reset, and run_test |
-| run_questa.sh | Questa compile/run helper |
-| filelist.f | Simulator file list |
+The default values modeled are CONTROL=0, DUTY=128, STATUS=0 and PERIOD=100. Details are in [verification_plan.md](docs/verification_plan.md).
 
-## Running with Questa/ModelSim and UVM
+## Run with Questa / ModelSim
 
-Use a simulator installation that supports SystemVerilog Assertions and UVM 1.2 (or a compatible IEEE 1800.2 implementation). Set UVM_HOME to the UVM installation directory, then:
+Use a simulator installation with SystemVerilog Assertions and a compatible UVM library. Set `UVM_HOME` to the UVM installation root:
 
-~~~bash
+```bash
 cd UVM_Verification
 export UVM_HOME=/path/to/uvm
 bash run_questa.sh
-~~~
+```
 
-The included test name is axi_pwm_uvm_test. The script compiles the original RTL with the UVM package, assertion checker, and testbench top, then runs the directed and random sequences.
+Or run `make sim` from this directory. To remove generated simulator files, run `make clean`.
 
-## Scope and known limitations
+The helper compiles the repository RTL, interface, UVM package, SVA checker and testbench top. It requests assertion and functional coverage reporting.
 
-- The environment targets the existing RTL interface and register behavior; it does not modify the DUT.
-- The driver performs one read or write transaction at a time. It does not attempt concurrent AW/W issue or multiple outstanding transactions.
-- The random sequence uses only the four implemented, aligned register addresses.
-- The UVM/SVA suite is authored but requires compilation and execution in a UVM- and SVA-capable simulator before claiming simulator validation. Adding these source files alone is not evidence of a passing simulation.
+## Verification status and scope
+
+The UVM environment has been expanded at source level, but it has not yet been compiled or executed in a UVM/SVA-capable simulator in this workspace. A successful compile, directed run, random regression, RAL run, assertion review and coverage analysis are still required before claiming a passing verification result.
+
+The current DUT implements a single-outstanding transaction flow. The driver serializes sequence items while driving AW and W independently inside each write. It does not claim multi-outstanding or pipelined transaction support.
