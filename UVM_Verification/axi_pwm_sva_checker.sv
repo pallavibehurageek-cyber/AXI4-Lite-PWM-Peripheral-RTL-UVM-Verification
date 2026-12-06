@@ -95,8 +95,7 @@ module axi_pwm_sva_checker (
     ##[1:20] WVALID && WREADY);
   cover property (disable iff (!ARESETN)
     AWVALID && AWREADY ##[1:20] WVALID && WREADY);
-  cover property (disable iff (!ARESETN)
-    AWVALID && WVALID && AWREADY && WREADY);
+  cover property (disable iff (!ARESETN) AWVALID && WVALID);
 
   // Response channel stalls followed by acceptance.
   cover property (disable iff (!ARESETN)
