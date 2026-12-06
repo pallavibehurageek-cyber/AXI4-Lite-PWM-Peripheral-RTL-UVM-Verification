@@ -183,9 +183,11 @@ class axi_pwm_monitor extends uvm_monitor;
         cycle_count++;
       end
 
-      // Commit register updates between clock edges. This mirrors the
-      // sequential RTL update before the next model-counter step.
+      // Let the scoreboard advance the old-state counter model first at
+      // this falling edge. Then apply this edge's register write, matching
+      // the DUT's nonblocking update ordering before the next rising edge.
       @(negedge vif.ACLK);
+      #1ps;
       if (vif.ARESETN === 1'b1) begin
         while (write_commit_q.size() != 0) begin
           tr = write_commit_q.pop_front();
