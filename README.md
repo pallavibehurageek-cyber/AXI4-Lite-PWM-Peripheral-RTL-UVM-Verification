@@ -233,6 +233,8 @@ Simulation Flow
 
 Simulation Waveforms
 
+A separate class-based UVM environment is available in [UVM_Verification](UVM_Verification/README.md). It includes an active AXI4-Lite agent, a register scoreboard, directed and constrained-random sequences, functional coverage, and a standalone SVA checker. The UVM/SVA suite requires an SVA- and UVM-capable simulator and has not yet been simulator-validated.
+
 The repository contains waveform captures from RTL simulation.
 
 AXI4-Lite PWM Transactions
