@@ -74,6 +74,8 @@ module axi_pwm_sva_checker (
     else $error("Unknown WDATA/WSTRB while WVALID is asserted");
   assert property (disable iff (!ARESETN) ARVALID |-> !$isunknown(ARADDR))
     else $error("Unknown ARADDR while ARVALID is asserted");
+  assert property (disable iff (!ARESETN) !$isunknown({PWM_OUT, PWM_IRQ}))
+    else $error("PWM output or interrupt is unknown outside reset");
 
   // Synchronous active-low reset clears the interface outputs.
   assert property (@(posedge ACLK) !ARESETN |=>
