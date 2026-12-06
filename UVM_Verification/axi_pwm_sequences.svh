@@ -215,6 +215,32 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
   endtask
 endclass
 
+class axi_pwm_concurrent_write_stream_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_concurrent_write_stream_seq)
+  function new(string name = "axi_pwm_concurrent_write_stream_seq");
+    super.new(name);
+  endfunction
+  task body();
+    for (int unsigned i = 0; i < 10; i++)
+      write_reg(4'h4, (i * 8'h17) & 32'h0000_00FF, 4'b0001,
+                i % 3, (i + 1) % 4, 0);
+  endtask
+endclass
+
+class axi_pwm_concurrent_read_stream_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_concurrent_read_stream_seq)
+  function new(string name = "axi_pwm_concurrent_read_stream_seq");
+    super.new(name);
+  endfunction
+  task body();
+    repeat (14) begin
+      read_reg(4'h4, 0, 0);
+      read_reg(4'hC, 0, 1);
+      read_reg(4'h8, 1, 0);
+    end
+  endtask
+endclass
+
 class axi_pwm_concurrent_rw_seq extends axi_pwm_base_seq;
   `uvm_object_utils(axi_pwm_concurrent_rw_seq)
   function new(string name = "axi_pwm_concurrent_rw_seq");
@@ -222,18 +248,51 @@ class axi_pwm_concurrent_rw_seq extends axi_pwm_base_seq;
   endfunction
 
   task body();
+    axi_pwm_concurrent_write_stream_seq write_seq;
+    axi_pwm_concurrent_read_stream_seq read_seq;
+    write_seq = axi_pwm_concurrent_write_stream_seq::type_id::create("write_seq");
+    read_seq = axi_pwm_concurrent_read_stream_seq::type_id::create("read_seq");
+    fork
+      write_seq.start(p_sequencer);
+      read_seq.start(p_sequencer);
+    join
+  endtask
+endclass
+
+class axi_pwm_reset_inflight_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_reset_inflight_seq)
+  function new(string name = "axi_pwm_reset_inflight_seq");
+    super.new(name);
+  endfunction
+
+  task body();
+    axi_pwm_item req, rsp;
     fork
       begin
-        for (int unsigned i = 0; i < 10; i++)
-          write_reg(4'h4, (i * 8'h17) & 32'h0000_00FF, 4'b0001,
-                    i % 3, (i + 1) % 4, 0);
+        req = axi_pwm_item::type_id::create("reset_interrupted_write");
+        start_item(req);
+        req.is_write = 1'b1;
+        req.addr = 4'h4;
+        req.data = 32'h0000_005A;
+        req.strb = 4'b0001;
+        req.aw_delay = 0;
+        req.w_delay = 0;
+        req.bready_delay = 30;
+        req.ar_delay = 0;
+        req.rready_delay = 0;
+        finish_item(req);
+        get_response(rsp);
+        if (!rsp.aborted)
+          `uvm_error("RESET_ABORT", "Write was not marked aborted after reset")
       end
       begin
-        repeat (14) begin
-          read_reg(4'h4, 0, 0);
-          read_reg(4'hC, 0, 1);
-          read_reg(4'h8, 1, 0);
-        end
+        wait (p_sequencer.vif.BVALID === 1'b1 &&
+              p_sequencer.vif.BREADY === 1'b0);
+        @(negedge p_sequencer.vif.ACLK);
+        p_sequencer.vif.ARESETN = 1'b0;
+        repeat (3) @(posedge p_sequencer.vif.ACLK);
+        @(negedge p_sequencer.vif.ACLK);
+        p_sequencer.vif.ARESETN = 1'b1;
       end
     join
   endtask
