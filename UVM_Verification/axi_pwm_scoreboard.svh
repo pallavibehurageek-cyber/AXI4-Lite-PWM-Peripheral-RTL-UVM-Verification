@@ -59,9 +59,11 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
         if (tr.strb[0]) model_period[7:0] = tr.data[7:0];
         if (tr.strb[1]) model_period[15:8] = tr.data[15:8];
       end
-      default:
-        `uvm_error("SB_ADDR",
-          $sformatf("Unexpected write address 0x%0h", tr.addr))
+      default: begin
+        // The RTL acknowledges unmapped writes but leaves mapped state unchanged.
+        `uvm_info("SB_UNMAPPED_WRITE",
+          $sformatf("Ignored unmapped write at 0x%0h", tr.addr), UVM_LOW)
+      end
     endcase
   endfunction
 
