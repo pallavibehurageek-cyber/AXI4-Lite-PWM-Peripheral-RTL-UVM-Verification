@@ -5,7 +5,7 @@ class axi_pwm_coverage extends uvm_subscriber #(axi_pwm_item);
   bit cov_is_write;
   bit [3:0] cov_addr, cov_strb;
   bit [1:0] cov_resp;
-  bit cov_aw_before_w, cov_aw_w_same_cycle;
+  bit cov_aw_before_w, cov_aw_w_same_cycle, cov_concurrent_rw;
   int unsigned cov_aw_w_skew, cov_b_stall, cov_r_stall;
   bit cov_control_enable, cov_control_mode;
   bit [7:0] cov_duty_value;
@@ -59,6 +59,10 @@ class axi_pwm_coverage extends uvm_subscriber #(axi_pwm_item);
       bins no_stall = {0};
       bins short_stall = {[1:2]};
       bins longer_stall = {[3:8]};
+    }
+    cp_rw_overlap: coverpoint cov_concurrent_rw {
+      bins serialized = {0};
+      bins concurrent_read_write = {1};
     }
     direction_x_address: cross cp_direction, cp_address;
     address_x_strobe: cross cp_address, cp_strobe;
@@ -129,6 +133,7 @@ class axi_pwm_coverage extends uvm_subscriber #(axi_pwm_item);
     cov_aw_w_skew = tr.aw_w_skew;
     cov_b_stall = tr.b_stall_cycles;
     cov_r_stall = tr.r_stall_cycles;
+    cov_concurrent_rw = tr.concurrent_rw;
     transaction_cg.sample();
 
     if (tr.is_write && tr.addr == 4'h0 && tr.strb[0]) begin
