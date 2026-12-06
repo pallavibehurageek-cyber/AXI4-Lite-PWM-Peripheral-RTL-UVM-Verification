@@ -37,7 +37,7 @@ class axi_pwm_coverage extends uvm_subscriber #(axi_pwm_item);
       bins okay = {2'b00};
       illegal_bins unexpected = default;
     }
-    cp_aw_w_order: coverpoint cov_aw_before_w iff (cov_is_write) {
+    cp_aw_w_order: coverpoint cov_aw_before_w iff (cov_is_write && !cov_aw_w_same_cycle) {
       bins aw_before_w = {1};
       bins w_before_aw = {0};
     }
