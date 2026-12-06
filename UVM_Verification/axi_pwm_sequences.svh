@@ -6,6 +6,15 @@ class axi_pwm_base_seq extends uvm_sequence #(axi_pwm_item);
     super.new(name);
   endfunction
 
+  task automatic pulse_reset();
+    @(negedge p_sequencer.vif.ACLK);
+    p_sequencer.vif.ARESETN = 1'b0;
+    repeat (3) @(posedge p_sequencer.vif.ACLK);
+    @(negedge p_sequencer.vif.ACLK);
+    p_sequencer.vif.ARESETN = 1'b1;
+    repeat (2) @(posedge p_sequencer.vif.ACLK);
+  endtask
+
   task automatic write_reg(bit [3:0] address, bit [31:0] value,
                            bit [3:0] strobe,
                            int unsigned aw_wait = 0,
@@ -112,7 +121,10 @@ class axi_pwm_strobe_seq extends axi_pwm_base_seq;
     read_reg(4'h0);
     write_reg(4'h0, 32'h0, 4'b0001);
 
+    // Start the STATUS W1C check with a known counter/overflow state.
+    pulse_reset();
     // STATUS overflow clear is also restricted to byte lane 0.
+    write_reg(4'h8, 32'd2, 4'b0001);
     write_reg(4'hC, 32'd4, 4'b0011);
     write_reg(4'h0, 32'd1, 4'b0001);
     repeat (12) @(posedge p_sequencer.vif.ACLK);
@@ -184,6 +196,9 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
   task body();
     int unsigned pwm_high_count;
 
+    // The DUT holds the PWM counter while disabled. Reset makes boundary
+    // samples deterministic regardless of earlier sequences in the regression.
+    pulse_reset();
     write_reg(4'h0, 32'd0, 4'b0001);
     write_reg(4'hC, 32'h0000_FFFF, 4'b0011);
     read_reg(4'hC);
