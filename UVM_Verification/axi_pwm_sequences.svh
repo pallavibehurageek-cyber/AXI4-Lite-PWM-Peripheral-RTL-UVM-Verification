@@ -6,110 +6,172 @@ class axi_pwm_base_seq extends uvm_sequence #(axi_pwm_item);
     super.new(name);
   endfunction
 
-  task automatic write_reg(bit [3:0] addr, bit [31:0] data, bit [3:0] strb);
-    axi_pwm_item req;
-    req = axi_pwm_item::type_id::create("write_req");
+  task automatic write_reg(bit [3:0] address, bit [31:0] value,
+                           bit [3:0] strobe,
+                           int unsigned aw_wait = 0,
+                           int unsigned w_wait = 0,
+                           int unsigned b_wait = 0);
+    axi_pwm_item req = axi_pwm_item::type_id::create("write_req");
     start_item(req);
     req.is_write = 1'b1;
-    req.addr     = addr;
-    req.data     = data;
-    req.strb     = strb;
+    req.addr = address;
+    req.data = value;
+    req.strb = strobe;
+    req.aw_delay = aw_wait;
+    req.w_delay = w_wait;
+    req.bready_delay = b_wait;
+    req.ar_delay = 0;
+    req.rready_delay = 0;
     finish_item(req);
   endtask
 
-  task automatic read_reg(bit [3:0] addr);
-    axi_pwm_item req;
-    req = axi_pwm_item::type_id::create("read_req");
+  task automatic read_reg(bit [3:0] address,
+                          int unsigned ar_wait = 0,
+                          int unsigned r_wait = 0);
+    axi_pwm_item req = axi_pwm_item::type_id::create("read_req");
     start_item(req);
     req.is_write = 1'b0;
-    req.addr     = addr;
-    req.data     = '0;
-    req.strb     = '0;
+    req.addr = address;
+    req.data = '0;
+    req.strb = '0;
+    req.aw_delay = 0;
+    req.w_delay = 0;
+    req.bready_delay = 0;
+    req.ar_delay = ar_wait;
+    req.rready_delay = r_wait;
     finish_item(req);
   endtask
 endclass
 
 class axi_pwm_smoke_seq extends axi_pwm_base_seq;
   `uvm_object_utils(axi_pwm_smoke_seq)
-
-  function new(string name = "axi_pwm_smoke_seq");
-    super.new(name);
-  endfunction
-
+  function new(string name = "axi_pwm_smoke_seq"); super.new(name); endfunction
   task body();
-    `uvm_info("PWM_SEQ", "Starting directed AXI4-Lite PWM register and mode checks", UVM_LOW)
-
     read_reg(4'h0);
     read_reg(4'h4);
     read_reg(4'hC);
-
-    write_reg(4'hC, 32'd40, 4'b0011);
-    write_reg(4'h4, 32'd64, 4'b0001);
-    write_reg(4'h0, 32'd1, 4'b1111);
-
-    repeat (160) @(posedge p_sequencer.vif.ACLK);
+    write_reg(4'hC, 32'd64, 4'b0011);
+    write_reg(4'h4, 32'd128, 4'b0001);
+    write_reg(4'h0, 32'd1, 4'b0001);
+    repeat (90) @(posedge p_sequencer.vif.ACLK);
     read_reg(4'h0);
     read_reg(4'h4);
     read_reg(4'hC);
     read_reg(4'h8);
-
+    write_reg(4'h0, 32'd0, 4'b0001);
     write_reg(4'h8, 32'd2, 4'b0001);
     read_reg(4'h8);
-
+    write_reg(4'h0, 32'd2, 4'b0001);
     write_reg(4'h0, 32'd3, 4'b0001);
     repeat (320) @(posedge p_sequencer.vif.ACLK);
-
+    read_reg(4'h0);
     write_reg(4'h0, 32'd0, 4'b0001);
-    write_reg(4'hC, 32'h0000_012C, 4'b0011);
-    write_reg(4'hC, 32'h0000_0040, 4'b0001);
-    write_reg(4'hC, 32'h0000_0000, 4'b0010);
+  endtask
+endclass
+
+class axi_pwm_channel_skew_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_channel_skew_seq)
+  function new(string name = "axi_pwm_channel_skew_seq"); super.new(name); endfunction
+  task body();
+    write_reg(4'h4, 32'h34, 4'b0001, 0, 4, 1);
+    write_reg(4'h4, 32'h56, 4'b0001, 5, 0, 2);
+    write_reg(4'h4, 32'h78, 4'b0001, 0, 0, 0);
+    read_reg(4'h4);
+  endtask
+endclass
+
+class axi_pwm_strobe_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_strobe_seq)
+  function new(string name = "axi_pwm_strobe_seq"); super.new(name); endfunction
+  task body();
+    write_reg(4'hC, 32'h1234, 4'b0011);
+    write_reg(4'hC, 32'hABCD, 4'b0001);
     read_reg(4'hC);
-    write_reg(4'h4, 32'h0000_00A5, 4'b0001);
+    write_reg(4'hC, 32'h5678, 4'b0010);
+    read_reg(4'hC);
+    write_reg(4'hC, 32'hFFFF, 4'b0000);
+    read_reg(4'hC);
+
+    write_reg(4'h4, 32'hA5, 4'b0001);
+    write_reg(4'h4, 32'h5A, 4'b0000);
     read_reg(4'h4);
 
-    `uvm_info("PWM_SEQ", "Directed AXI4-Lite PWM sequence completed", UVM_LOW)
+    write_reg(4'h0, 32'h1, 4'b0000);
+    read_reg(4'h0);
+    write_reg(4'h0, 32'h2, 4'b0001);
+    read_reg(4'h0);
+    write_reg(4'h0, 32'h0, 4'b0001);
+  endtask
+endclass
+
+class axi_pwm_backpressure_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_backpressure_seq)
+  function new(string name = "axi_pwm_backpressure_seq"); super.new(name); endfunction
+  task body();
+    write_reg(4'h4, 32'hC3, 4'b0001, 0, 3, 7);
+    read_reg(4'h4, 2, 7);
+    write_reg(4'hC, 32'd80, 4'b0011, 4, 0, 5);
+    read_reg(4'hC, 0, 5);
   endtask
 endclass
 
 class axi_pwm_random_reg_seq extends axi_pwm_base_seq;
   `uvm_object_utils(axi_pwm_random_reg_seq)
-
-  function new(string name = "axi_pwm_random_reg_seq");
-    super.new(name);
-  endfunction
-
+  function new(string name = "axi_pwm_random_reg_seq"); super.new(name); endfunction
   task body();
     axi_pwm_item req;
-
-    repeat (40) begin
+    repeat (100) begin
       req = axi_pwm_item::type_id::create("random_reg_item");
       start_item(req);
       if (!req.randomize() with {
         is_write dist {1'b1 := 1, 1'b0 := 1};
-        addr inside {4'h0, 4'h4, 4'h8, 4'hC};
-        if (!is_write) {
-          data == 32'd0;
-          strb == 4'b0000;
-        }
+        addr inside {4'h0, 4'h4, 4'hC};
+        if (!is_write) { data == 0; strb == 0; }
         if (is_write && addr == 4'h0) {
-          data inside {[32'd0:32'd3]};
-          strb inside {4'b0001, 4'b1111};
+          data[0] == 0; data[31:2] == 0;
+          strb inside {4'b0000, 4'b0001};
         }
         if (is_write && addr == 4'h4) {
-          data inside {[32'd0:32'd255]};
-          strb inside {4'b0001, 4'b1111};
-        }
-        if (is_write && addr == 4'h8) {
-          data inside {32'd0, 32'd2};
-          strb == 4'b0001;
+          data inside {[0:255]};
+          strb inside {4'b0000, 4'b0001};
         }
         if (is_write && addr == 4'hC) {
-          data[15:0] inside {[16'd16:16'd200]};
-          strb inside {4'b0001, 4'b0010, 4'b0011};
+          data[15:0] inside {[16'd16:16'd256]};
+          data[31:16] == 0;
+          strb inside {4'b0000, 4'b0001, 4'b0010, 4'b0011};
         }
       })
-        `uvm_fatal("RAND_FAIL", "Could not randomize a legal AXI4-Lite PWM register transaction")
+        `uvm_fatal("RAND_FAIL", "Could not randomize a legal PWM register transaction")
       finish_item(req);
     end
+    read_reg(4'h0);
+    read_reg(4'h4);
+    read_reg(4'hC);
+  endtask
+endclass
+
+class axi_pwm_ral_seq extends uvm_sequence;
+  `uvm_object_utils(axi_pwm_ral_seq)
+  axi_pwm_reg_block reg_model;
+  function new(string name = "axi_pwm_ral_seq"); super.new(name); endfunction
+  task body();
+    uvm_status_e status;
+    uvm_reg_data_t readback;
+    if (reg_model == null)
+      `uvm_fatal("RAL_SEQ", "Register model handle was not assigned")
+
+    reg_model.control_reg.write(status, 32'h0);
+    if (status != UVM_IS_OK) `uvm_error("RAL_WRITE", "CONTROL write failed")
+    reg_model.period_reg.write(status, 32'd48);
+    if (status != UVM_IS_OK) `uvm_error("RAL_WRITE", "PERIOD write failed")
+    reg_model.duty_reg.write(status, 32'd96);
+    if (status != UVM_IS_OK) `uvm_error("RAL_WRITE", "DUTY write failed")
+
+    reg_model.duty_reg.read(status, readback);
+    if (status != UVM_IS_OK || readback[7:0] != 8'd96)
+      `uvm_error("RAL_READ", "DUTY RAL readback mismatch")
+    reg_model.period_reg.read(status, readback);
+    if (status != UVM_IS_OK || readback[15:0] != 16'd48)
+      `uvm_error("RAL_READ", "PERIOD RAL readback mismatch")
   endtask
 endclass
