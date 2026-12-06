@@ -93,7 +93,16 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
 
   task run_phase(uvm_phase phase);
     forever begin
+      // Read monitor callbacks execute on the rising edge and therefore see
+      // the pre-update register/counter state, exactly as the DUT read FSM does.
       @(posedge vif.ACLK);
+      if (!vif.ARESETN)
+        reset_model();
+
+      // The RTL counter's nonblocking update is visible after the rising
+      // edge. Advance the model here, before the monitor publishes any write
+      // commit at this same falling edge (#1ps in the monitor).
+      @(negedge vif.ACLK);
       if (!vif.ARESETN)
         reset_model();
       else begin
