@@ -94,7 +94,7 @@ Address| Register| Bits| Description
 "0x0"| "CONTROL"| "[0]"| PWM enable
 "0x0"| "CONTROL"| "[1]"| Operating mode
 "0x4"| "DUTY"| "[7:0]"| PWM duty-cycle value
-"0x8"| "STATUS"| "[0]"| Busy/status indication
+"0x8"| "STATUS"| "[0]"| PWM enable state
 "0x8"| "STATUS"| "[1]"| Overflow flag
 "0xC"| "PERIOD"| "[15:0]"| PWM period in clock cycles
 
@@ -117,7 +117,7 @@ The 8-bit duty-cycle register controls the PWM output level.
 
 STATUS — "0x8"
 
-Bit 0 → Busy / status indication
+Bit 0 → PWM enable state
 Bit 1 → Overflow flag
 
 The overflow indication is implemented as a sticky status condition and supports write-1-to-clear behavior.
@@ -233,7 +233,7 @@ Simulation Flow
 
 Simulation Waveforms
 
-A separate class-based UVM environment is available in [UVM_Verification](UVM_Verification/README.md). It includes an active AXI4-Lite agent, a register scoreboard, directed and constrained-random sequences, functional coverage, and a standalone SVA checker. The UVM/SVA suite requires an SVA- and UVM-capable simulator and has not yet been simulator-validated.
+A separate class-based UVM environment is available in [UVM_Verification](UVM_Verification/README.md). It includes an active AXI4-Lite agent, a register scoreboard, directed and constrained-random sequences, functional coverage, and a standalone SVA checker. The UVM/SVA suite includes independent AW/W channel timing, response backpressure, a reference-model scoreboard, RAL adapter/predictor, directed and constrained-random sequences, functional coverage, and protocol assertions. It requires an SVA- and UVM-capable simulator and has not yet been simulator-validated.
 
 The repository contains waveform captures from RTL simulation.
 
@@ -255,6 +255,10 @@ AXI4-Lite-Programmable-PWM-Peripheral-IP/
 ├── tb_axi_pwm_peripheral.v
 ├── pwm_transaction_waveforms.png
 ├── pwm_peripheral_simulation.png
+├── UVM_Verification/
+│   ├── ral/
+│   ├── docs/
+│   └── scripts/
 └── README.md
 
 RTL Design
