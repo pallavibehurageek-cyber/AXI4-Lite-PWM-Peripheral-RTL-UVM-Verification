@@ -161,7 +161,7 @@ class axi_pwm_random_reg_seq extends axi_pwm_base_seq;
         addr inside {4'h0, 4'h4, 4'hC};
         if (!is_write) { data == 0; strb == 0; }
         if (is_write && addr == 4'h0) {
-          data[0] == 0; data[31:2] == 0;
+          data[31:2] == 0;
           strb inside {4'b0000, 4'b0001};
         }
         if (is_write && addr == 4'h4) {
