@@ -12,6 +12,7 @@ class axi_pwm_base_seq extends uvm_sequence #(axi_pwm_item);
                            int unsigned w_wait = 0,
                            int unsigned b_wait = 0);
     axi_pwm_item req = axi_pwm_item::type_id::create("write_req");
+    axi_pwm_item rsp;
     start_item(req);
     req.is_write = 1'b1;
     req.addr = address;
@@ -23,12 +24,16 @@ class axi_pwm_base_seq extends uvm_sequence #(axi_pwm_item);
     req.ar_delay = 0;
     req.rready_delay = 0;
     finish_item(req);
+    get_response(rsp);
+    if (rsp.aborted)
+      `uvm_warning("SEQ_ABORT", $sformatf("Write to 0x%0h was aborted by reset", address))
   endtask
 
   task automatic read_reg(bit [3:0] address,
                           int unsigned ar_wait = 0,
                           int unsigned r_wait = 0);
     axi_pwm_item req = axi_pwm_item::type_id::create("read_req");
+    axi_pwm_item rsp;
     start_item(req);
     req.is_write = 1'b0;
     req.addr = address;
@@ -40,6 +45,9 @@ class axi_pwm_base_seq extends uvm_sequence #(axi_pwm_item);
     req.ar_delay = ar_wait;
     req.rready_delay = r_wait;
     finish_item(req);
+    get_response(rsp);
+    if (rsp.aborted)
+      `uvm_warning("SEQ_ABORT", $sformatf("Read from 0x%0h was aborted by reset", address))
   endtask
 endclass
 
@@ -119,7 +127,7 @@ class axi_pwm_random_reg_seq extends axi_pwm_base_seq;
   `uvm_object_utils(axi_pwm_random_reg_seq)
   function new(string name = "axi_pwm_random_reg_seq"); super.new(name); endfunction
   task body();
-    axi_pwm_item req;
+    axi_pwm_item req, rsp;
     repeat (100) begin
       req = axi_pwm_item::type_id::create("random_reg_item");
       start_item(req);
@@ -143,6 +151,9 @@ class axi_pwm_random_reg_seq extends axi_pwm_base_seq;
       })
         `uvm_fatal("RAND_FAIL", "Could not randomize a legal PWM register transaction")
       finish_item(req);
+      get_response(rsp);
+      if (rsp.aborted)
+        `uvm_fatal("RAND_ABORT", "Random transaction was unexpectedly aborted")
     end
     read_reg(4'h0);
     read_reg(4'h4);
@@ -160,12 +171,10 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
   task body();
     int unsigned pwm_high_count;
 
-    // Check maximum period readback while the counter is disabled.
     write_reg(4'h0, 32'd0, 4'b0001);
     write_reg(4'hC, 32'h0000_FFFF, 4'b0011);
     read_reg(4'hC);
 
-    // Use a short nonzero period for deterministic PWM boundary checks.
     write_reg(4'hC, 32'd32, 4'b0011);
     write_reg(4'h4, 32'd0, 4'b0001);
     write_reg(4'h0, 32'd1, 4'b0001);
@@ -183,7 +192,6 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
         $sformatf("Expected PWM_OUT low for duty=0, observed %0d high samples",
                   pwm_high_count))
 
-    // With period=32 and duty=255, this RTL produces 31 high counts per period.
     write_reg(4'h4, 32'd255, 4'b0001);
     pwm_high_count = 0;
     repeat (32) begin
@@ -204,6 +212,30 @@ class axi_pwm_boundary_seq extends axi_pwm_base_seq;
     if (p_sequencer.vif.PWM_IRQ !== 1'b0)
       `uvm_error("PWM_IRQ_CLEAR", "PWM_IRQ did not clear after STATUS W1C")
     read_reg(4'h8);
+  endtask
+endclass
+
+class axi_pwm_concurrent_rw_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_concurrent_rw_seq)
+  function new(string name = "axi_pwm_concurrent_rw_seq");
+    super.new(name);
+  endfunction
+
+  task body();
+    fork
+      begin
+        for (int unsigned i = 0; i < 10; i++)
+          write_reg(4'h4, (i * 8'h17) & 32'h0000_00FF, 4'b0001,
+                    i % 3, (i + 1) % 4, 0);
+      end
+      begin
+        repeat (14) begin
+          read_reg(4'h4, 0, 0);
+          read_reg(4'hC, 0, 1);
+          read_reg(4'h8, 1, 0);
+        end
+      end
+    join
   endtask
 endclass
 
