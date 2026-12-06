@@ -26,7 +26,7 @@ The current RTL returns OKAY for all responses. Unmapped reads return zero. The 
 - Exercise each mapped register and relevant byte-strobe masks.
 - Check response code stability and OKAY response encoding.
 
-The driver serializes complete sequence items because the current DUT implements a single-outstanding transaction flow. AW and W are driven independently within each write item.
+The DUT has independent read and write FSMs, each holding at most one request. The current UVM driver serializes complete sequence items, so it does not yet exercise overlapping read and write transactions. AW and W are driven independently within each write item.
 
 ## Peripheral scenarios
 
