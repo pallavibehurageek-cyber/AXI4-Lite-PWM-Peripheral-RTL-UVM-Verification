@@ -96,42 +96,14 @@ class axi_pwm_reset_test extends axi_pwm_uvm_test;
   endfunction
 
   task run_phase(uvm_phase phase);
-    axi_pwm_item req, rsp;
+    axi_pwm_reset_inflight_seq reset_seq;
     uvm_status_e status;
     uvm_reg_data_t value;
 
     phase.raise_objection(this);
     wait (env.agent.vif.ARESETN === 1'b1);
-
-    // Hold the write response back, then assert reset while BVALID is pending.
-    fork
-      begin
-        req = axi_pwm_item::type_id::create("reset_interrupted_write");
-        start_item(req);
-        req.is_write = 1'b1;
-        req.addr = 4'h4;
-        req.data = 32'h0000_005A;
-        req.strb = 4'b0001;
-        req.aw_delay = 0;
-        req.w_delay = 0;
-        req.bready_delay = 30;
-        req.ar_delay = 0;
-        req.rready_delay = 0;
-        finish_item(req);
-        get_response(rsp);
-        if (!rsp.aborted)
-          `uvm_error("RESET_ABORT", "Write was not marked aborted after reset")
-      end
-      begin
-        wait (env.agent.vif.BVALID === 1'b1 &&
-              env.agent.vif.BREADY === 1'b0);
-        @(negedge env.agent.vif.ACLK);
-        env.agent.vif.ARESETN = 1'b0;
-        repeat (3) @(posedge env.agent.vif.ACLK);
-        @(negedge env.agent.vif.ACLK);
-        env.agent.vif.ARESETN = 1'b1;
-      end
-    join
+    reset_seq = axi_pwm_reset_inflight_seq::type_id::create("reset_seq");
+    reset_seq.start(env.agent.sequencer);
 
     repeat (2) @(posedge env.agent.vif.ACLK);
     env.reg_model.reset();
