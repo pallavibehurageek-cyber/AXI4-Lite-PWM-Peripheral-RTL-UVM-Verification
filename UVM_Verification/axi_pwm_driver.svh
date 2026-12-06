@@ -5,11 +5,13 @@ class axi_pwm_driver extends uvm_driver #(axi_pwm_item);
   localparam int unsigned MAX_WAIT_CYCLES = 1000;
   mailbox #(axi_pwm_item) write_mbox;
   mailbox #(axi_pwm_item) read_mbox;
+  mailbox #(axi_pwm_item) response_mbox;
 
   function new(string name = "axi_pwm_driver", uvm_component parent = null);
     super.new(name, parent);
     write_mbox = new();
     read_mbox = new();
+    response_mbox = new();
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -224,7 +226,7 @@ class axi_pwm_driver extends uvm_driver #(axi_pwm_item);
       rsp.set_id_info(req);
       rsp.aborted = 1'b0;
       drive_write(rsp);
-      seq_item_port.put(rsp);
+      response_mbox.put(rsp);
     end
   endtask
 
@@ -237,6 +239,14 @@ class axi_pwm_driver extends uvm_driver #(axi_pwm_item);
       rsp.set_id_info(req);
       rsp.aborted = 1'b0;
       drive_read(rsp);
+      response_mbox.put(rsp);
+    end
+  endtask
+
+  task automatic response_worker();
+    axi_pwm_item rsp;
+    forever begin
+      response_mbox.get(rsp);
       seq_item_port.put(rsp);
     end
   endtask
@@ -251,6 +261,7 @@ class axi_pwm_driver extends uvm_driver #(axi_pwm_item);
       collect_items();
       write_worker();
       read_worker();
+      response_worker();
     join
   endtask
 endclass
