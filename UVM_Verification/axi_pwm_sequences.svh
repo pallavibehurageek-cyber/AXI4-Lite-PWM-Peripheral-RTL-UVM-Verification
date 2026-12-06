@@ -295,6 +295,8 @@ class axi_pwm_reset_inflight_seq extends axi_pwm_base_seq;
 
   task body();
     axi_pwm_item req, rsp;
+
+    // Abort a write while its response is pending.
     fork
       begin
         req = axi_pwm_item::type_id::create("reset_interrupted_write");
@@ -316,6 +318,36 @@ class axi_pwm_reset_inflight_seq extends axi_pwm_base_seq;
       begin
         wait (p_sequencer.vif.BVALID === 1'b1 &&
               p_sequencer.vif.BREADY === 1'b0);
+        @(negedge p_sequencer.vif.ACLK);
+        p_sequencer.vif.ARESETN = 1'b0;
+        repeat (3) @(posedge p_sequencer.vif.ACLK);
+        @(negedge p_sequencer.vif.ACLK);
+        p_sequencer.vif.ARESETN = 1'b1;
+      end
+    join
+
+    // Abort a read while RVALID is pending and RREADY is held low.
+    fork
+      begin
+        req = axi_pwm_item::type_id::create("reset_interrupted_read");
+        start_item(req);
+        req.is_write = 1'b0;
+        req.addr = 4'h4;
+        req.data = '0;
+        req.strb = '0;
+        req.aw_delay = 0;
+        req.w_delay = 0;
+        req.bready_delay = 0;
+        req.ar_delay = 0;
+        req.rready_delay = 30;
+        finish_item(req);
+        get_response(rsp);
+        if (!rsp.aborted)
+          `uvm_error("RESET_ABORT", "Read was not marked aborted after reset")
+      end
+      begin
+        wait (p_sequencer.vif.RVALID === 1'b1 &&
+              p_sequencer.vif.RREADY === 1'b0);
         @(negedge p_sequencer.vif.ACLK);
         p_sequencer.vif.ARESETN = 1'b0;
         repeat (3) @(posedge p_sequencer.vif.ACLK);
