@@ -1,14 +1,20 @@
+`uvm_analysis_imp_decl(_commit)
+
 class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
   `uvm_component_utils(axi_pwm_scoreboard)
 
   virtual axi_pwm_if vif;
+  uvm_analysis_imp_commit #(axi_pwm_item, axi_pwm_scoreboard) commit_export;
+
   bit model_enable, model_mode, model_overflow;
+  bit model_wrap_this_cycle;
   bit [7:0] model_duty;
   bit [15:0] model_period, model_counter;
   int unsigned checked_reads, checked_writes;
 
   function new(string name = "axi_pwm_scoreboard", uvm_component parent = null);
     super.new(name, parent);
+    commit_export = new("commit_export", this);
   endfunction
 
   function void build_phase(uvm_phase phase);
@@ -25,8 +31,34 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
     model_period = 16'd100;
     model_overflow = 1'b0;
     model_counter = 16'd0;
+    model_wrap_this_cycle = 1'b0;
   endfunction
 
+  // Called at the monitor's negedge commit event, after the DUT's
+  // nonblocking register update and before the next counter clock edge.
+  function void write_commit(axi_pwm_item tr);
+    case (tr.addr)
+      4'h0: if (tr.strb[0]) begin
+        model_enable = tr.data[0];
+        model_mode = tr.data[1];
+      end
+      4'h4: if (tr.strb[0]) model_duty = tr.data[7:0];
+      4'h8: begin
+        if (tr.strb[0] && tr.data[1])
+          model_overflow = model_wrap_this_cycle ? 1'b1 : 1'b0;
+      end
+      4'hC: begin
+        if (tr.strb[0]) model_period[7:0] = tr.data[7:0];
+        if (tr.strb[1]) model_period[15:8] = tr.data[15:8];
+      end
+      default:
+        `uvm_error("SB_ADDR",
+          $sformatf("Unexpected write address 0x%0h", tr.addr))
+    endcase
+  endfunction
+
+  // Normal monitor stream is response-complete. Register state is already
+  // updated by write_commit; this callback checks response status and reads.
   function void write(axi_pwm_item tr);
     bit [31:0] expected;
 
@@ -37,20 +69,6 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
 
     if (tr.is_write) begin
       checked_writes++;
-      case (tr.addr)
-        4'h0: if (tr.strb[0]) begin
-          model_enable = tr.data[0];
-          model_mode = tr.data[1];
-        end
-        4'h4: if (tr.strb[0]) model_duty = tr.data[7:0];
-        4'h8: if (tr.strb[0] && tr.data[1]) model_overflow = 1'b0;
-        4'hC: begin
-          if (tr.strb[0]) model_period[7:0] = tr.data[7:0];
-          if (tr.strb[1]) model_period[15:8] = tr.data[15:8];
-        end
-        default: `uvm_error("SB_ADDR",
-          $sformatf("Unexpected write address 0x%0h", tr.addr))
-      endcase
     end
     else begin
       checked_reads++;
@@ -59,7 +77,7 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
         4'h4: expected = {24'b0, model_duty};
         4'h8: expected = {30'b0, model_overflow, model_enable};
         4'hC: expected = {16'b0, model_period};
-        default: expected = 32'hx;
+        default: expected = 32'd0;
       endcase
 
       if (tr.read_data !== expected)
@@ -78,13 +96,17 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
       @(posedge vif.ACLK);
       if (!vif.ARESETN)
         reset_model();
-      else if (model_enable && model_period != 16'd0) begin
-        if (model_counter == (model_period - 16'd1)) begin
-          model_counter = 16'd0;
-          model_overflow = 1'b1;
+      else begin
+        model_wrap_this_cycle = 1'b0;
+        if (model_enable && model_period != 16'd0) begin
+          if (model_counter == (model_period - 16'd1)) begin
+            model_counter = 16'd0;
+            model_overflow = 1'b1;
+            model_wrap_this_cycle = 1'b1;
+          end
+          else
+            model_counter = model_counter + 16'd1;
         end
-        else
-          model_counter = model_counter + 16'd1;
       end
     end
   endtask
