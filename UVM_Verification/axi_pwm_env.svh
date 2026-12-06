@@ -30,6 +30,7 @@ class axi_pwm_env extends uvm_env;
   function void connect_phase(uvm_phase phase);
     super.connect_phase(phase);
     agent.monitor.analysis_port.connect(scoreboard.analysis_export);
+    agent.monitor.write_commit_port.connect(scoreboard.commit_export);
     agent.monitor.analysis_port.connect(coverage.analysis_export);
 
     reg_predictor.map = reg_model.default_map;
