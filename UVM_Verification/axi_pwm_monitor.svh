@@ -3,6 +3,7 @@ class axi_pwm_monitor extends uvm_monitor;
 
   virtual axi_pwm_if vif;
   uvm_analysis_port #(axi_pwm_item) analysis_port;
+  uvm_analysis_port #(axi_pwm_item) ral_analysis_port;
   uvm_analysis_port #(axi_pwm_item) write_commit_port;
 
   bit [3:0] awaddr_q[$];
@@ -18,6 +19,7 @@ class axi_pwm_monitor extends uvm_monitor;
   function new(string name = "axi_pwm_monitor", uvm_component parent = null);
     super.new(name, parent);
     analysis_port = new("analysis_port", this);
+    ral_analysis_port = new("ral_analysis_port", this);
     write_commit_port = new("write_commit_port", this);
   endfunction
 
@@ -130,6 +132,8 @@ class axi_pwm_monitor extends uvm_monitor;
             tr.b_stall_cycles = b_stall_count;
             b_stall_count = 0;
             analysis_port.write(tr);
+            if (tr.addr inside {4'h0, 4'h4, 4'h8, 4'hC})
+              ral_analysis_port.write(tr);
             `uvm_info("AXI_MON",
               $sformatf("WRITE addr=0x%0h data=0x%08h strb=0x%h resp=%0b AW/W-skew=%0d B-stall=%0d overlap=%0b",
                         tr.addr, tr.data, tr.strb, tr.resp,
@@ -174,6 +178,8 @@ class axi_pwm_monitor extends uvm_monitor;
             tr.r_stall_cycles = r_stall_count;
             r_stall_count = 0;
             analysis_port.write(tr);
+            if (tr.addr inside {4'h0, 4'h4, 4'h8, 4'hC})
+              ral_analysis_port.write(tr);
             `uvm_info("AXI_MON",
               $sformatf("READ addr=0x%0h data=0x%08h resp=%0b R-stall=%0d overlap=%0b",
                         tr.addr, tr.read_data, tr.resp,
