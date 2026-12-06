@@ -7,6 +7,7 @@ REPO_ROOT="$(cd -- "$UVM_DIR/.." && pwd)"
 cd "$UVM_DIR"
 
 : "${UVM_HOME:?Set UVM_HOME to the root of a UVM installation}"
+TEST_NAME="${UVM_TESTNAME:-axi_pwm_uvm_test}"
 
 if ! command -v vlog >/dev/null 2>&1 || ! command -v vsim >/dev/null 2>&1; then
   echo "Questa/ModelSim commands vlog and vsim must be available on PATH." >&2
@@ -24,6 +25,7 @@ vlib work
 vlog -sv -timescale 1ns/1ps \
   +incdir+. \
   +incdir+ral \
+  +incdir+tests \
   +incdir+"$UVM_HOME/src" \
   "$UVM_HOME/src/uvm_pkg.sv" \
   "$REPO_ROOT/axi_pwm_peripheral.v" \
@@ -33,5 +35,5 @@ vlog -sv -timescale 1ns/1ps \
   tb_axi_pwm_uvm.sv
 
 vsim -c -coverage -assertdebug tb_axi_pwm_uvm \
-  +UVM_TESTNAME=axi_pwm_uvm_test \
+  "+UVM_TESTNAME=$TEST_NAME" \
   -do 'run -all; coverage report -summary; quit -f'
