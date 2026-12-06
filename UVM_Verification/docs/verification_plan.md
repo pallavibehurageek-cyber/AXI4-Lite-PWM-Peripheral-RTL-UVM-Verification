@@ -24,7 +24,8 @@ The current RTL returns OKAY for all responses. Unmapped reads return zero. The 
 - Apply R-channel response backpressure.
 - Exercise read-after-write and repeated accesses.
 - Exercise simultaneous read and write activity, with at most one active request per direction.
-- Exercise each mapped register and relevant byte-strobe masks.
+- Exercise each mapped register and relevant byte-strobe masks, including ignored lanes.
+- Verify unmapped reads return zero and unmapped writes leave mapped state unchanged.
 - Interrupt a write while its B response is pending by asserting reset.
 - Check response code stability and OKAY response encoding.
 
@@ -71,7 +72,7 @@ SVA checks payload stability during request stalls, response stability under bac
 
 ## DUT timing observation
 
-In the current RTL, `WREADY` is assigned in the same sequential block that captures `WDATA` and updates the target register. The register update therefore occurs on the first `WVALID` cycle after the address phase, before the externally visible `WVALID && WREADY` sampling edge. The testbench's separate write-capture notification mirrors this implementation timing for functional reference-model alignment. Review or correct this behavior in the DUT before claiming strict AXI4-Lite protocol compliance.
+In the current RTL, `WREADY` is assigned in the same sequential block that captures `WDATA` and updates the target register. The register update therefore occurs on the first `WVALID` cycle after the address phase, before the externally visible `WVALID && WREADY` sampling edge. The read FSM also refreshes `RDATA` on every response-state clock, even when `RVALID` is asserted and `RREADY` is low. If a register changes during that stall, `RDATA` may change while the response is pending. The testbench's separate write-capture notification mirrors the existing write timing, and SVA checks read-response stability. Review and correct these behaviors in the DUT before claiming strict AXI4-Lite protocol compliance.
 
 ## Limitations
 
