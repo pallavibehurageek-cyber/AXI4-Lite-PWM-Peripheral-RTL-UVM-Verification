@@ -62,7 +62,7 @@ Use a simulator installation that supports SystemVerilog Assertions and UVM 1.2 
 ~~~bash
 cd UVM_Verification
 export UVM_HOME=/path/to/uvm
-./run_questa.sh
+bash run_questa.sh
 ~~~
 
 The included test name is axi_pwm_uvm_test. The script compiles the original RTL with the UVM package, assertion checker, and testbench top, then runs the directed and random sequences.
