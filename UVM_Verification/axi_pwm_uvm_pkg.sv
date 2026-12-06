@@ -14,4 +14,5 @@ package axi_pwm_uvm_pkg;
   `include "axi_pwm_env.svh"
   `include "axi_pwm_sequences.svh"
   `include "axi_pwm_test.svh"
+  `include "tests/axi_pwm_testcases.svh"
 endpackage
