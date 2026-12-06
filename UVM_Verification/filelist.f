@@ -1,5 +1,6 @@
 +incdir+.
 +incdir+ral
++incdir+tests
 +incdir+$UVM_HOME/src
 $UVM_HOME/src/uvm_pkg.sv
 ../axi_pwm_peripheral.v
