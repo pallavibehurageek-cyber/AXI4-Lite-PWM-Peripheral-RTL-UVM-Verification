@@ -106,9 +106,22 @@ class axi_pwm_strobe_seq extends axi_pwm_base_seq;
 
     write_reg(4'h0, 32'h1, 4'b0000);
     read_reg(4'h0);
+    write_reg(4'h0, 32'h1, 4'b0010); // CONTROL is updated only by lane 0
+    read_reg(4'h0);
     write_reg(4'h0, 32'h2, 4'b0001);
     read_reg(4'h0);
     write_reg(4'h0, 32'h0, 4'b0001);
+
+    // STATUS overflow clear is also restricted to byte lane 0.
+    write_reg(4'hC, 32'd4, 4'b0011);
+    write_reg(4'h0, 32'd1, 4'b0001);
+    repeat (12) @(posedge p_sequencer.vif.ACLK);
+    write_reg(4'h0, 32'd0, 4'b0001);
+    read_reg(4'h8);
+    write_reg(4'h8, 32'd2, 4'b0010); // lane 1 must not clear overflow
+    read_reg(4'h8);
+    write_reg(4'h8, 32'd2, 4'b0001);
+    read_reg(4'h8);
   endtask
 endclass
 
@@ -295,6 +308,20 @@ class axi_pwm_reset_inflight_seq extends axi_pwm_base_seq;
         p_sequencer.vif.ARESETN = 1'b1;
       end
     join
+  endtask
+endclass
+
+class axi_pwm_unmapped_seq extends axi_pwm_base_seq;
+  `uvm_object_utils(axi_pwm_unmapped_seq)
+  function new(string name = "axi_pwm_unmapped_seq");
+    super.new(name);
+  endfunction
+
+  task body();
+    write_reg(4'h4, 32'h0000_00A5, 4'b0001);
+    write_reg(4'h1, 32'hDEAD_BEEF, 4'b1111);
+    read_reg(4'h1);
+    read_reg(4'h4);
   endtask
 endclass
 
