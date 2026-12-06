@@ -65,7 +65,7 @@ axi_pwm_sva_checker
 - VALID/payload stability assertions and response stability assertions.
 - Protocol monitor with completed-transaction reconstruction and DUT-timed write-capture notification for the reference model.
 - Reference-model checking for CONTROL, DUTY, STATUS and PERIOD.
-- Cycle-based sticky overflow model and STATUS write-one-to-clear checking.
+- Cycle-based counter and breathing-duty reference model, with PWM_OUT/PWM_IRQ checked every clock and STATUS write-one-to-clear checking.
 - UVM RAL register block, AXI4-Lite bus adapter and monitor-driven predictor.
 - Directed, constrained-random, concurrent read/write and RAL frontdoor sequences.
 - Reset while write and read responses are pending, followed by reset-value readback.
