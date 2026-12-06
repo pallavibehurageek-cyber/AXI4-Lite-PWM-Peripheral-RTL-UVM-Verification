@@ -18,7 +18,7 @@ The current RTL returns OKAY for all responses. Unmapped reads return zero. The 
 ## AXI4-Lite protocol scenarios
 
 - Assert and release synchronous active-low reset.
-- Present AW before W, W before AW, and both together.
+- Present AW before W, W before AW, and both VALID signals together.
 - Hold VALID and payload stable until each READY handshake.
 - Apply B-channel response backpressure.
 - Apply R-channel response backpressure.
@@ -33,23 +33,30 @@ The driver serializes complete sequence items because the current DUT implements
 - Reset-value readback.
 - PWM disabled and enabled.
 - Fixed-mode duty values at zero, low, mid, high and maximum.
-- Period and duty register readback.
+- Period and duty register readback, including a maximum-period write/readback.
 - Independent low-byte and high-byte period writes.
 - Breathing-mode operation over multiple PWM periods.
 - Sticky overflow assertion after a counter wrap.
 - Overflow clear using STATUS write-one-to-clear.
 - PWM and IRQ output activity sampling.
+- Duty-zero and near-full-scale PWM output checks over a complete programmed period.
 
-## Test sequences
+## Test sequences and selectable tests
 
-| Sequence | Objective |
+| Sequence or test | Objective |
 |---|---|
 | `axi_pwm_smoke_seq` | reset values, register programming, fixed/breathing modes and overflow |
 | `axi_pwm_channel_skew_seq` | independent AW/W launch timing and ordering |
 | `axi_pwm_strobe_seq` | WSTRB behavior across writable registers |
 | `axi_pwm_backpressure_seq` | BREADY and RREADY stalls |
+| `axi_pwm_boundary_seq` | duty 0/255 and maximum/short period boundaries |
 | `axi_pwm_random_reg_seq` | constrained-random mapped register accesses |
 | `axi_pwm_ral_seq` | RAL frontdoor read/write through the bus adapter |
+| `axi_pwm_protocol_test` | protocol skew, strobes and response backpressure |
+| `axi_pwm_random_test` | constrained-random traffic |
+| `axi_pwm_ral_test` | RAL adapter and predictor path |
+| `axi_pwm_pwm_features_test` | fixed/breathing mode and PWM boundary behavior |
+| `axi_pwm_reset_test` | reset while idle and reset-value readback |
 
 ## Checking strategy
 
