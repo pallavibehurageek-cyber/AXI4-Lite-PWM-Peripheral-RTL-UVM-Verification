@@ -51,6 +51,7 @@ The driver has independent read and write workers. It can keep a read and a writ
 | `axi_pwm_smoke_seq` | reset values, register programming, fixed/breathing modes and overflow |
 | `axi_pwm_channel_skew_seq` | independent AW/W launch timing and ordering |
 | `axi_pwm_strobe_seq` | WSTRB behavior across writable registers |
+| `axi_pwm_unmapped_seq` | unmapped reads return zero and unmapped writes do not alias mapped registers |
 | `axi_pwm_backpressure_seq` | BREADY and RREADY stalls |
 | `axi_pwm_boundary_seq` | duty 0/255 and maximum/short period boundaries |
 | `axi_pwm_random_reg_seq` | constrained-random mapped register accesses |
