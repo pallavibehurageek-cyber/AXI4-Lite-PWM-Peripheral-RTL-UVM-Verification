@@ -4,7 +4,7 @@ class axi_pwm_reg_adapter extends uvm_reg_adapter;
   function new(string name = "axi_pwm_reg_adapter");
     super.new(name);
     supports_byte_enable = 1;
-    provides_responses = 0;
+    provides_responses = 1;
   endfunction
 
   function uvm_sequence_item reg2bus(const ref uvm_reg_bus_op rw);
@@ -33,6 +33,7 @@ class axi_pwm_reg_adapter extends uvm_reg_adapter;
     rw.addr = tr.addr;
     rw.data = tr.is_write ? tr.data : tr.read_data;
     rw.byte_en = tr.strb;
-    rw.status = (tr.resp == 2'b00) ? UVM_IS_OK : UVM_NOT_OK;
+    rw.status = tr.aborted ? UVM_NOT_OK :
+                ((tr.resp == 2'b00) ? UVM_IS_OK : UVM_NOT_OK);
   endfunction
 endclass
