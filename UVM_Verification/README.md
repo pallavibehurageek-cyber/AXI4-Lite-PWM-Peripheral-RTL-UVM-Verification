@@ -109,4 +109,4 @@ The helper compiles the repository RTL, interface, UVM package, SVA checker and 
 
 The UVM environment has been expanded at source level, but it has not yet been compiled or executed in a UVM/SVA-capable simulator in this workspace. A successful compile, directed run, random regression, RAL run, assertion review and coverage analysis are still required before claiming a passing verification result.
 
-The current DUT implements a single-outstanding transaction flow. The driver serializes sequence items while driving AW and W independently inside each write. It does not claim multi-outstanding or pipelined transaction support.
+The DUT has separate read and write FSMs and can retain at most one request per direction. The current UVM driver serializes complete sequence items, so this environment does not yet exercise overlapping read and write transactions or multiple pending requests. AW and W are driven independently inside each write. Do not claim concurrent read/write or multi-outstanding coverage from this version.
