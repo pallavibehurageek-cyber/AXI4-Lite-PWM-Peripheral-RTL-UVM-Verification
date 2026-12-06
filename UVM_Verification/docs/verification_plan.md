@@ -67,7 +67,7 @@ The driver has independent read and write workers. It can keep a read and a writ
 
 ## Checking strategy
 
-The monitor reconstructs response-complete transactions for the scoreboard, coverage collector and RAL predictor. It also emits a separate write-capture event aligned to the register-update point in the current RTL. The scoreboard updates its register model at that event and advances an independent cycle-based counter/overflow model on clock edges. Reads and response codes are checked against the reference model. The UVM register predictor updates RAL mirror values from response-complete observed bus transactions.
+The monitor reconstructs response-complete transactions for the scoreboard, coverage collector and RAL predictor. It also emits a separate write-capture event aligned to the register-update point in the current RTL. The scoreboard updates its register model at that event and advances independent counter, sticky-overflow and breathing-duty models on clock edges. It compares PWM_OUT and PWM_IRQ against the reference model every clock. Reads and response codes are checked against the reference model. The UVM register predictor updates RAL mirror values from response-complete observed bus transactions.
 
 SVA checks payload stability during request stalls, response stability under backpressure, response codes, reset behavior, and protocol/peripheral activity coverage.
 
