@@ -9,7 +9,7 @@
 | WSTRB | no byte, lane 0, lane 1, lanes 0-1, all lanes, other masks |
 | Response | OKAY; unexpected response is illegal for this DUT |
 | AW/W order | AW presented first, W presented first |
-| AW/W timing | same cycle, different cycles, short skew, longer skew |
+| AW/W timing | same presentation cycle, different cycles, short skew, longer skew |
 | B response stall | no stall, short stall, longer stall |
 | R response stall | no stall, short stall, longer stall |
 | Cross coverage | direction x address; address x WSTRB |
