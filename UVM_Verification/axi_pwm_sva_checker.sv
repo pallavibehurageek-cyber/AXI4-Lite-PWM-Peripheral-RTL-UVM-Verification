@@ -103,6 +103,10 @@ module axi_pwm_sva_checker (
   cover property (disable iff (!ARESETN)
     RVALID && !RREADY ##[1:20] RVALID && RREADY);
 
+  // Independent read and write channels may be active at the same time.
+  cover property (disable iff (!ARESETN)
+    (AWVALID || WVALID || BVALID) && (ARVALID || RVALID));
+
   // Observable PWM transitions and interrupt assertion.
   cover property (disable iff (!ARESETN) PWM_OUT ##[1:50] !PWM_OUT);
   cover property (disable iff (!ARESETN) !PWM_OUT ##[1:50] PWM_OUT);
