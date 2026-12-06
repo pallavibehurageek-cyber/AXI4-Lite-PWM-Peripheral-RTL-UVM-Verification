@@ -1,9 +1,10 @@
 SHELL := /usr/bin/env bash
+UVM_TESTNAME ?= axi_pwm_uvm_test
 
 .PHONY: sim clean
 
 sim:
-	./run_questa.sh
+	UVM_TESTNAME=$(UVM_TESTNAME) bash ./run_questa.sh
 
 clean:
-	./scripts/clean.sh
+	bash ./scripts/clean.sh
