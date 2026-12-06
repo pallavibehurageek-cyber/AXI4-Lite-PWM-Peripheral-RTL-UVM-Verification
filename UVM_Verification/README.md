@@ -59,15 +59,18 @@ axi_pwm_sva_checker
 ## Included verification capabilities
 
 - Independent AW and W launch timing, including AW-first, W-first and simultaneous VALID presentation.
+- Independent read and write workers, allowing one read and one write transaction to be active at the same time.
 - B-channel and R-channel backpressure with bounded driver timeouts.
+- Explicit UVM driver responses, including reset-aborted transfers and the RAL frontdoor path.
 - VALID/payload stability assertions and response stability assertions.
-- Handshake-based transaction reconstruction in the protocol monitor.
+- Protocol monitor with completed-transaction reconstruction and DUT-timed write-capture notification for the reference model.
 - Reference-model checking for CONTROL, DUTY, STATUS and PERIOD.
-- Sticky overflow reference modeling and STATUS write-one-to-clear checking.
+- Cycle-based sticky overflow model and STATUS write-one-to-clear checking.
 - UVM RAL register block, AXI4-Lite bus adapter and monitor-driven predictor.
-- Directed, constrained-random and RAL frontdoor sequences.
-- Functional coverage for transaction direction, address, WSTRB, AW/W presentation skew, response stalls, register value ranges, PWM output, IRQ and reset.
-- Focused test classes for protocol, random, RAL, PWM features and reset.
+- Directed, constrained-random, concurrent read/write and RAL frontdoor sequences.
+- Reset while a write response is pending, followed by reset-value readback.
+- Functional coverage for transaction direction, address, WSTRB, AW/W presentation skew, response stalls, read/write overlap, register value ranges, PWM output, IRQ and reset.
+- Focused test classes for protocol, random, concurrent read/write, RAL, PWM features and reset.
 - Questa compile/run and clean scripts, file list and Makefile.
 
 ## Register model
@@ -91,11 +94,12 @@ export UVM_HOME=/path/to/uvm
 bash run_questa.sh
 ```
 
-The default `axi_pwm_uvm_test` runs the full directed, boundary, protocol, backpressure, constrained-random and RAL sequence set. Run a focused test by setting `UVM_TESTNAME`, for example:
+The default `axi_pwm_uvm_test` runs the complete directed, boundary, protocol, backpressure, constrained-random, concurrent read/write and RAL sequence set. Run a focused test by setting `UVM_TESTNAME`, for example:
 
 ```bash
 UVM_TESTNAME=axi_pwm_protocol_test bash run_questa.sh
 UVM_TESTNAME=axi_pwm_random_test bash run_questa.sh
+UVM_TESTNAME=axi_pwm_concurrent_rw_test bash run_questa.sh
 UVM_TESTNAME=axi_pwm_ral_test bash run_questa.sh
 UVM_TESTNAME=axi_pwm_pwm_features_test bash run_questa.sh
 UVM_TESTNAME=axi_pwm_reset_test bash run_questa.sh
@@ -107,6 +111,10 @@ The helper compiles the repository RTL, interface, UVM package, SVA checker and 
 
 ## Verification status and scope
 
-The UVM environment has been expanded at source level, but it has not yet been compiled or executed in a UVM/SVA-capable simulator in this workspace. A successful compile, directed run, random regression, RAL run, assertion review and coverage analysis are still required before claiming a passing verification result.
+The source-level environment now includes separate read and write workers and explicit sequence responses. It has **not** been compiled or executed in a UVM/SVA-capable simulator in this workspace. A successful compile, directed run, random regression, concurrent read/write run, reset stress run, RAL run, assertion review and coverage analysis are still required before claiming a passing verification result.
 
-The DUT has separate read and write FSMs and can retain at most one request per direction. The current UVM driver serializes complete sequence items, so this environment does not yet exercise overlapping read and write transactions or multiple pending requests. AW and W are driven independently inside each write. Do not claim concurrent read/write or multi-outstanding coverage from this version.
+The DUT has independent read and write FSMs. The testbench supports one active read and one active write at a time; it does not claim multiple outstanding reads or multiple outstanding writes. Period zero is excluded from normal operating traffic.
+
+### RTL timing observation
+
+The current RTL raises `WREADY` using a nonblocking assignment in the same sequential block that captures `WDATA` and updates the target register. Consequently, the internal register update occurs on the first `WVALID` cycle after the address phase, one clock before the externally visible `WVALID && WREADY` sampling edge. The scoreboard's write-capture event is deliberately aligned to this existing RTL behavior so the cycle-based PWM model remains aligned. This is a DUT implementation concern to review separately before claiming strict AXI4-Lite protocol compliance; the UVM environment does not silently treat this RTL timing as proof of protocol compliance.
