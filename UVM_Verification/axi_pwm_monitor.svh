@@ -10,6 +10,7 @@ class axi_pwm_monitor extends uvm_monitor;
   bit [3:0] araddr_q[$];
   int unsigned aw_cycle_q[$], w_cycle_q[$], ar_cycle_q[$];
   int unsigned cycle_count, b_stall_count, r_stall_count;
+  bit aw_offer_seen, w_offer_seen;
 
   function new(string name = "axi_pwm_monitor", uvm_component parent = null);
     super.new(name, parent);
@@ -31,6 +32,8 @@ class axi_pwm_monitor extends uvm_monitor;
     cycle_count = 0;
     b_stall_count = 0;
     r_stall_count = 0;
+    aw_offer_seen = 1'b0;
+    w_offer_seen = 1'b0;
 
     forever begin
       @(posedge vif.ACLK);
@@ -44,17 +47,29 @@ class axi_pwm_monitor extends uvm_monitor;
         ar_cycle_q.delete();
         b_stall_count = 0;
         r_stall_count = 0;
+        aw_offer_seen = 1'b0;
+        w_offer_seen = 1'b0;
         cycle_count = 0;
       end
       else begin
+        // Record when each VALID is first presented, not merely when READY
+        // eventually accepts it. This distinguishes AW-first from W-first.
+        if (vif.AWVALID === 1'b1 && !aw_offer_seen) begin
+          aw_cycle_q.push_back(cycle_count);
+          aw_offer_seen = 1'b1;
+        end
+        if (vif.WVALID === 1'b1 && !w_offer_seen) begin
+          w_cycle_q.push_back(cycle_count);
+          w_offer_seen = 1'b1;
+        end
         if (vif.AWVALID === 1'b1 && vif.AWREADY === 1'b1) begin
           awaddr_q.push_back(vif.AWADDR);
-          aw_cycle_q.push_back(cycle_count);
+          aw_offer_seen = 1'b0;
         end
         if (vif.WVALID === 1'b1 && vif.WREADY === 1'b1) begin
           wdata_q.push_back(vif.WDATA);
           wstrb_q.push_back(vif.WSTRB);
-          w_cycle_q.push_back(cycle_count);
+          w_offer_seen = 1'b0;
         end
         if (vif.BVALID === 1'b1 && vif.BREADY === 1'b0)
           b_stall_count++;
