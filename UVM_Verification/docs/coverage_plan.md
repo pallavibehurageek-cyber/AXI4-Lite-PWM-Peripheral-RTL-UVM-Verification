@@ -5,8 +5,8 @@
 | Coverpoint | Intended bins |
 |---|---|
 | Direction | read, write |
-| Register address | CONTROL, DUTY, STATUS, PERIOD |
-| WSTRB | no byte, lane 0, lane 1, lanes 0-1, all lanes, other masks |
+| Register address | CONTROL, DUTY, STATUS, PERIOD, unmapped/default address |
+| WSTRB | no byte, lane 0, lane 1, lanes 0-1, all lanes, other masks; directed checks for ignored lanes |
 | Response | OKAY; unexpected response is illegal for this DUT |
 | AW/W order | AW presented first, W presented first |
 | AW/W timing | same presentation cycle, different cycles, short skew, longer skew |
