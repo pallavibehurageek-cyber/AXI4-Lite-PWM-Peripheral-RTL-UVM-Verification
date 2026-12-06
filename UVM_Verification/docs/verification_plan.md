@@ -56,7 +56,7 @@ The driver has independent read and write workers. It can keep a read and a writ
 | `axi_pwm_boundary_seq` | duty 0/255 and maximum/short period boundaries |
 | `axi_pwm_random_reg_seq` | constrained-random mapped register accesses |
 | `axi_pwm_concurrent_rw_seq` | simultaneous independent read and write streams |
-| `axi_pwm_reset_inflight_seq` | reset while a write response is pending |
+| `axi_pwm_reset_inflight_seq` | reset while write and read responses are pending |
 | `axi_pwm_ral_seq` | RAL frontdoor read/write through the bus adapter |
 | `axi_pwm_protocol_test` | protocol skew, strobes and response backpressure |
 | `axi_pwm_random_test` | constrained-random traffic |
