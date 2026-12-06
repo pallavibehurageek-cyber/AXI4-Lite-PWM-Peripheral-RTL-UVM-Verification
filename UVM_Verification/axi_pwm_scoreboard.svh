@@ -8,6 +8,9 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
 
   bit model_enable, model_mode, model_overflow;
   bit model_wrap_this_cycle;
+  bit read_snapshot_enable, read_snapshot_mode, read_snapshot_overflow;
+  bit [7:0] read_snapshot_duty;
+  bit [15:0] read_snapshot_period;
   bit [7:0] model_duty;
   bit [15:0] model_period, model_counter;
   int unsigned checked_reads, checked_writes;
@@ -32,6 +35,11 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
     model_overflow = 1'b0;
     model_counter = 16'd0;
     model_wrap_this_cycle = 1'b0;
+    read_snapshot_enable = 1'b0;
+    read_snapshot_mode = 1'b0;
+    read_snapshot_overflow = 1'b0;
+    read_snapshot_duty = 8'd128;
+    read_snapshot_period = 16'd100;
   endfunction
 
   // Called at the monitor's negedge commit event, after the DUT's
@@ -73,10 +81,10 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
     else begin
       checked_reads++;
       case (tr.addr)
-        4'h0: expected = {30'b0, model_mode, model_enable};
-        4'h4: expected = {24'b0, model_duty};
-        4'h8: expected = {30'b0, model_overflow, model_enable};
-        4'hC: expected = {16'b0, model_period};
+        4'h0: expected = {30'b0, read_snapshot_mode, read_snapshot_enable};
+        4'h4: expected = {24'b0, read_snapshot_duty};
+        4'h8: expected = {30'b0, read_snapshot_overflow, read_snapshot_enable};
+        4'hC: expected = {16'b0, read_snapshot_period};
         default: expected = 32'd0;
       endcase
 
@@ -106,6 +114,14 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
       if (!vif.ARESETN)
         reset_model();
       else begin
+        // Snapshot the pre-edge state used by RDATA on the rising edge that
+        // just occurred. The response handshake is observed on a later edge.
+        read_snapshot_enable = model_enable;
+        read_snapshot_mode = model_mode;
+        read_snapshot_overflow = model_overflow;
+        read_snapshot_duty = model_duty;
+        read_snapshot_period = model_period;
+
         model_wrap_this_cycle = 1'b0;
         if (model_enable && model_period != 16'd0) begin
           if (model_counter == (model_period - 16'd1)) begin
