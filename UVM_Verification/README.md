@@ -23,6 +23,8 @@ UVM_Verification/
 ├── ral/
 │   ├── axi_pwm_reg_model.svh
 │   └── axi_pwm_reg_adapter.svh
+├── tests/
+│   └── axi_pwm_testcases.svh
 ├── docs/
 │   ├── verification_plan.md
 │   ├── coverage_plan.md
@@ -56,7 +58,7 @@ axi_pwm_sva_checker
 
 ## Included verification capabilities
 
-- Independent AW and W launch timing, including AW-first, W-first and simultaneous presentation.
+- Independent AW and W launch timing, including AW-first, W-first and simultaneous VALID presentation.
 - B-channel and R-channel backpressure with bounded driver timeouts.
 - VALID/payload stability assertions and response stability assertions.
 - Handshake-based transaction reconstruction in the protocol monitor.
@@ -64,7 +66,8 @@ axi_pwm_sva_checker
 - Sticky overflow reference modeling and STATUS write-one-to-clear checking.
 - UVM RAL register block, AXI4-Lite bus adapter and monitor-driven predictor.
 - Directed, constrained-random and RAL frontdoor sequences.
-- Functional coverage for transaction direction, address, WSTRB, AW/W skew, response stalls, register value ranges, PWM output, IRQ and reset.
+- Functional coverage for transaction direction, address, WSTRB, AW/W presentation skew, response stalls, register value ranges, PWM output, IRQ and reset.
+- Focused test classes for protocol, random, RAL, PWM features and reset.
 - Questa compile/run and clean scripts, file list and Makefile.
 
 ## Register model
@@ -76,7 +79,7 @@ axi_pwm_sva_checker
 | `0x8` | STATUS | bit 0 enable state; bit 1 sticky overflow, write-one-to-clear |
 | `0xC` | PERIOD | bits [15:0] period; byte lanes 0 and 1 update independently |
 
-The default values modeled are CONTROL=0, DUTY=128, STATUS=0 and PERIOD=100. Details are in [verification_plan.md](docs/verification_plan.md).
+The reset values modeled are CONTROL=0, DUTY=128, STATUS=0 and PERIOD=100. Details are in [verification_plan.md](docs/verification_plan.md).
 
 ## Run with Questa / ModelSim
 
@@ -88,7 +91,17 @@ export UVM_HOME=/path/to/uvm
 bash run_questa.sh
 ```
 
-Or run `make sim` from this directory. To remove generated simulator files, run `make clean`.
+The default `axi_pwm_uvm_test` runs the full directed, boundary, protocol, backpressure, constrained-random and RAL sequence set. Run a focused test by setting `UVM_TESTNAME`, for example:
+
+```bash
+UVM_TESTNAME=axi_pwm_protocol_test bash run_questa.sh
+UVM_TESTNAME=axi_pwm_random_test bash run_questa.sh
+UVM_TESTNAME=axi_pwm_ral_test bash run_questa.sh
+UVM_TESTNAME=axi_pwm_pwm_features_test bash run_questa.sh
+UVM_TESTNAME=axi_pwm_reset_test bash run_questa.sh
+```
+
+Or use `make sim UVM_TESTNAME=axi_pwm_ral_test`. To remove generated simulator files, run `make clean`.
 
 The helper compiles the repository RTL, interface, UVM package, SVA checker and testbench top. It requests assertion and functional coverage reporting.
 
