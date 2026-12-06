@@ -8,6 +8,8 @@ class axi_pwm_item extends uvm_sequence_item;
 
   bit [31:0] read_data;
   bit [1:0] resp;
+  bit aborted;
+  bit concurrent_rw;
   bit aw_before_w;
   bit aw_w_same_cycle;
   int unsigned aw_w_skew;
@@ -36,6 +38,8 @@ class axi_pwm_item extends uvm_sequence_item;
     `uvm_field_int(rready_delay, UVM_DEFAULT)
     `uvm_field_int(read_data, UVM_HEX)
     `uvm_field_int(resp, UVM_HEX)
+    `uvm_field_int(aborted, UVM_DEFAULT)
+    `uvm_field_int(concurrent_rw, UVM_DEFAULT)
     `uvm_field_int(aw_before_w, UVM_DEFAULT)
     `uvm_field_int(aw_w_same_cycle, UVM_DEFAULT)
     `uvm_field_int(aw_w_skew, UVM_DEFAULT)
