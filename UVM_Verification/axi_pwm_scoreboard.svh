@@ -8,12 +8,14 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
 
   bit model_enable, model_mode, model_overflow;
   bit model_wrap_this_cycle;
+  bit model_breathe_dir;
   bit read_snapshot_enable, read_snapshot_mode, read_snapshot_overflow;
   bit [7:0] read_snapshot_duty;
   bit [15:0] read_snapshot_period;
-  bit [7:0] model_duty;
+  bit [7:0] model_duty, model_breathe_duty;
   bit [15:0] model_period, model_counter;
   int unsigned checked_reads, checked_writes;
+  int unsigned checked_pwm_samples, checked_irq_samples;
 
   function new(string name = "axi_pwm_scoreboard", uvm_component parent = null);
     super.new(name, parent);
@@ -34,6 +36,8 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
     model_period = 16'd100;
     model_overflow = 1'b0;
     model_counter = 16'd0;
+    model_breathe_duty = 8'd0;
+    model_breathe_dir = 1'b1;
     model_wrap_this_cycle = 1'b0;
     read_snapshot_enable = 1'b0;
     read_snapshot_mode = 1'b0;
@@ -43,7 +47,7 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
   endfunction
 
   // Called at the monitor's negedge commit event, after the DUT's
-  // nonblocking register update and before the next counter clock edge.
+  // nonblocking register update and after the counter/breathing model step.
   function void write_commit(axi_pwm_item tr);
     case (tr.addr)
       4'h0: if (tr.strb[0]) begin
@@ -67,8 +71,8 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
     endcase
   endfunction
 
-  // Normal monitor stream is response-complete. Register state is already
-  // updated by write_commit; this callback checks response status and reads.
+  // The normal analysis stream contains response-complete transactions.
+  // Architectural register state is updated by write_commit at DUT capture time.
   function void write(axi_pwm_item tr);
     bit [31:0] expected;
 
@@ -102,37 +106,80 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
   endfunction
 
   task run_phase(uvm_phase phase);
+    bit expected_pwm;
+    bit wrap_now;
+    bit [7:0] active_duty;
+    bit [23:0] expected_threshold;
+
     forever begin
-      // Read monitor callbacks execute on the rising edge and therefore see
-      // the pre-update register/counter state, exactly as the DUT read FSM does.
+      // The DUT's combinational PWM outputs reflect the state that existed
+      // immediately before this rising edge. Check before advancing the model.
       @(posedge vif.ACLK);
       if (!vif.ARESETN)
         reset_model();
+      else begin
+        active_duty = model_mode ? model_breathe_duty : model_duty;
+        expected_threshold = {8'b0, model_period} * {16'b0, active_duty};
+        expected_threshold = expected_threshold >> 8;
+        expected_pwm = model_enable &&
+                       ({8'b0, model_counter} < expected_threshold);
 
-      // The RTL counter's nonblocking update is visible after the rising
-      // edge. Advance the model here, before the monitor publishes any write
-      // commit at this same falling edge (#1ps in the monitor).
+        checked_pwm_samples++;
+        if (vif.PWM_OUT !== expected_pwm)
+          `uvm_error("PWM_MISMATCH",
+            $sformatf("PWM_OUT mismatch: expected %0b got %0b (counter=%0d period=%0d duty=%0d mode=%0b)",
+                      expected_pwm, vif.PWM_OUT, model_counter, model_period,
+                      active_duty, model_mode))
+
+        checked_irq_samples++;
+        if (vif.PWM_IRQ !== model_overflow)
+          `uvm_error("IRQ_MISMATCH",
+            $sformatf("PWM_IRQ mismatch: expected %0b got %0b",
+                      model_overflow, vif.PWM_IRQ))
+      end
+
+      // Model the state changes from the just-completed rising edge.
+      // Read data was sampled from the old state at that edge, so capture the
+      // matching read snapshot before advancing the counter or breathing ramp.
       @(negedge vif.ACLK);
       if (!vif.ARESETN)
         reset_model();
       else begin
-        // Snapshot the pre-edge state used by RDATA on the rising edge that
-        // just occurred. The response handshake is observed on a later edge.
         read_snapshot_enable = model_enable;
         read_snapshot_mode = model_mode;
         read_snapshot_overflow = model_overflow;
         read_snapshot_duty = model_duty;
         read_snapshot_period = model_period;
 
-        model_wrap_this_cycle = 1'b0;
-        if (model_enable && model_period != 16'd0) begin
-          if (model_counter == (model_period - 16'd1)) begin
+        // pwm_wrap is independent of enable in this RTL. The overflow flag
+        // therefore sets whenever the held/current counter equals PERIOD-1,
+        // even if software has disabled the PWM output.
+        wrap_now = (model_period != 16'd0) &&
+                   (model_counter == (model_period - 16'd1));
+        model_wrap_this_cycle = wrap_now;
+        if (wrap_now)
+          model_overflow = 1'b1;
+
+        if (model_enable) begin
+          if (wrap_now)
             model_counter = 16'd0;
-            model_overflow = 1'b1;
-            model_wrap_this_cycle = 1'b1;
-          end
           else
             model_counter = model_counter + 16'd1;
+        end
+
+        if (model_enable && model_mode && wrap_now) begin
+          if (model_breathe_dir) begin
+            if (model_breathe_duty == 8'd255)
+              model_breathe_dir = 1'b0;
+            else
+              model_breathe_duty = model_breathe_duty + 1'b1;
+          end
+          else begin
+            if (model_breathe_duty == 8'd0)
+              model_breathe_dir = 1'b1;
+            else
+              model_breathe_duty = model_breathe_duty - 1'b1;
+          end
         end
       end
     end
@@ -141,8 +188,9 @@ class axi_pwm_scoreboard extends uvm_subscriber #(axi_pwm_item);
   function void report_phase(uvm_phase phase);
     super.report_phase(phase);
     `uvm_info("SCOREBOARD_SUMMARY",
-      $sformatf("Checked writes=%0d reads=%0d; CONTROL=%0b MODE=%0b DUTY=%0d PERIOD=%0d OVERFLOW=%0b",
-                checked_writes, checked_reads, model_enable, model_mode,
-                model_duty, model_period, model_overflow), UVM_NONE)
+      $sformatf("Checked writes=%0d reads=%0d PWM samples=%0d IRQ samples=%0d; CONTROL=%0b MODE=%0b DUTY=%0d PERIOD=%0d BREATHE_DUTY=%0d OVERFLOW=%0b",
+                checked_writes, checked_reads, checked_pwm_samples,
+                checked_irq_samples, model_enable, model_mode, model_duty,
+                model_period, model_breathe_duty, model_overflow), UVM_NONE)
   endfunction
 endclass
