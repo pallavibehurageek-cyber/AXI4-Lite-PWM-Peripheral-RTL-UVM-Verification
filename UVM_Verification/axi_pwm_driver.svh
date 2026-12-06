@@ -98,7 +98,9 @@ class axi_pwm_driver extends uvm_driver #(axi_pwm_item);
         return;
       end
     end
-    @(negedge vif.ACLK);
+    // The AW/W workers return on the first falling edge after the
+    // external W handshake. Assert BREADY here for zero-delay acceptance;
+    // each configured delay adds one full falling-edge interval.
     if (vif.ARESETN !== 1'b1) begin
       tr.aborted = 1'b1;
       tr.resp = 2'b10;
@@ -172,7 +174,8 @@ class axi_pwm_driver extends uvm_driver #(axi_pwm_item);
         return;
       end
     end
-    @(negedge vif.ACLK);
+    // ARVALID was deasserted on the falling edge immediately after the
+    // address handshake. A zero delay must not insert another wait cycle.
     if (vif.ARESETN !== 1'b1) begin
       tr.aborted = 1'b1;
       tr.resp = 2'b10;
