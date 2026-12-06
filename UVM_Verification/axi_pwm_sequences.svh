@@ -79,36 +79,37 @@ class axi_pwm_random_reg_seq extends axi_pwm_base_seq;
   endfunction
 
   task body();
-    bit [3:0] addr;
-    bit [31:0] data;
-    bit [3:0] strb;
-    int sel;
+    axi_pwm_item req;
 
     repeat (40) begin
-      sel  = $urandom_range(0, 3);
-      addr = sel * 4;
-      if ($urandom_range(0, 1)) begin
-        data = $urandom;
-        strb = 4'b0001;
-        case (addr)
-          4'h0: data = $urandom_range(0, 3);
-          4'h4: data = $urandom_range(0, 255);
-          4'h8: data = ($urandom_range(0, 1) ? 32'd2 : 32'd0);
-          4'hC: begin
-            data = $urandom_range(16, 200);
-            case ($urandom_range(0, 2))
-              0: strb = 4'b0001;
-              1: strb = 4'b0010;
-              default: strb = 4'b0011;
-            endcase
-          end
-          default: data = '0;
-        endcase
-        write_reg(addr, data, strb);
-      end
-      else begin
-        read_reg(addr);
-      end
+      req = axi_pwm_item::type_id::create("random_reg_item");
+      start_item(req);
+      if (!req.randomize() with {
+        is_write dist {1'b1 := 1, 1'b0 := 1};
+        addr inside {4'h0, 4'h4, 4'h8, 4'hC};
+        if (!is_write) {
+          data == 32'd0;
+          strb == 4'b0000;
+        }
+        if (is_write && addr == 4'h0) {
+          data inside {[32'd0:32'd3]};
+          strb inside {4'b0001, 4'b1111};
+        }
+        if (is_write && addr == 4'h4) {
+          data inside {[32'd0:32'd255]};
+          strb inside {4'b0001, 4'b1111};
+        }
+        if (is_write && addr == 4'h8) {
+          data inside {32'd0, 32'd2};
+          strb == 4'b0001;
+        }
+        if (is_write && addr == 4'hC) {
+          data[15:0] inside {[16'd16:16'd200]};
+          strb inside {4'b0001, 4'b0010, 4'b0011};
+        }
+      })
+        `uvm_fatal("RAND_FAIL", "Could not randomize a legal AXI4-Lite PWM register transaction")
+      finish_item(req);
     end
   endtask
 endclass
