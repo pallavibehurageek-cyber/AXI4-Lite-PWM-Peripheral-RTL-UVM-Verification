@@ -37,6 +37,6 @@ class axi_pwm_env extends uvm_env;
     reg_predictor.adapter = reg_adapter;
     reg_model.default_map.set_sequencer(agent.sequencer, reg_adapter);
     reg_model.default_map.set_auto_predict(0);
-    agent.monitor.analysis_port.connect(reg_predictor.bus_in);
+    agent.monitor.ral_analysis_port.connect(reg_predictor.bus_in);
   endfunction
 endclass
