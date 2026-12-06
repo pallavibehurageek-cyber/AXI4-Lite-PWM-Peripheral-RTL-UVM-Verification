@@ -69,7 +69,8 @@ axi_pwm_sva_checker
 - UVM RAL register block, AXI4-Lite bus adapter and monitor-driven predictor.
 - Directed, constrained-random, concurrent read/write and RAL frontdoor sequences.
 - Reset while a write response is pending, followed by reset-value readback.
-- Functional coverage for transaction direction, address, WSTRB, AW/W presentation skew, response stalls, read/write overlap, register value ranges, PWM output, IRQ and reset.
+- Unmapped read-zero and unmapped write-no-op behavior, plus ignored WSTRB lanes.
+- Functional coverage for transaction direction, mapped/unmapped address, WSTRB, AW/W presentation skew, response stalls, read/write overlap, register value ranges, PWM output, IRQ and reset.
 - Focused test classes for protocol, random, concurrent read/write, RAL, PWM features and reset.
 - Questa compile/run and clean scripts, file list and Makefile.
 
